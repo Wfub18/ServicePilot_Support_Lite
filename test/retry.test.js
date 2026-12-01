@@ -279,24 +279,38 @@ test("pre-cancelled request never calls provider", async () => {
   assert.equal(calls, 0);
 });
 
-test("NDJSON emits retrying then reply without provider details", async (t) => {
+test("NDJSON delivers retry status before the provider finishes, without provider details", { timeout: 6000 }, async (t) => {
   let calls = 0;
-  const handler = createChatHandler({ fetchImplementation: async () => ++calls === 1 ? failure(503, "server_error") : ok() });
+  const firstLine = Promise.withResolvers();
+  const handler = createChatHandler({ fetchImplementation: async () => {
+    if (++calls === 1) return failure(503, "server_error");
+    // The second provider attempt can only finish once the client sees a line.
+    await firstLine.promise;
+    return ok();
+  } });
   const server = createServer(handler);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
+  t.after(() => new Promise((resolve) => {
+    firstLine.resolve();
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
   const text = await new Promise((resolve, reject) => {
     const req = http.request({ host: "127.0.0.1", port: server.address().port, path: "/api/chat",
       method: "POST", headers: { "Content-Type": "application/json" } }, (res) => {
       let body = "";
       res.setEncoding("utf8");
-      res.on("data", (chunk) => { body += chunk; });
+      res.on("data", (chunk) => {
+        body += chunk;
+        if (body.includes("\n")) firstLine.resolve(body.split("\n", 1)[0]);
+      });
       res.on("end", () => resolve(body));
     });
     req.on("error", reject);
     req.end(JSON.stringify({ messages }));
   });
   const events = text.trim().split("\n").map(JSON.parse);
+  assert.deepEqual(JSON.parse(await firstLine.promise), { type: "status", status: "retrying" });
   assert.deepEqual(events, [{ type: "status", status: "retrying" }, { type: "reply", reply: "Ответ" }]);
   assert.equal(calls, 2);
   assert.doesNotMatch(text, /sensitive|test-only/);

@@ -2,7 +2,7 @@ const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
-const { buildSystemPrompt } = require("./consultation");
+const { buildSystemPrompt, getConsultationSummary } = require("./consultation");
 
 const HOST = "127.0.0.1";
 const DEFAULT_PORT = 3000;
@@ -344,7 +344,8 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
         },
       });
       if (!response.destroyed) {
-        sendEvent(response, { type: "reply", reply });
+        const summary = getConsultationSummary(reply);
+        sendEvent(response, summary ? { type: "reply", reply, summary } : { type: "reply", reply });
         response.end();
       }
     } catch (error) {

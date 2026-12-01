@@ -1,9 +1,12 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { once } = require("node:events");
 const fs = require("node:fs");
+const http = require("node:http");
 const vm = require("node:vm");
-const { catalog, buildSystemPrompt } = require("../consultation");
-const { SYSTEM_PROMPT, requestOpenAI } = require("../server");
+const { catalog, buildSystemPrompt, getConsultationSummary } = require("../consultation");
+const { SYSTEM_PROMPT, requestOpenAI, createChatHandler, createServer } = require("../server");
+const scenarios = require("./fixtures/consultation-scenarios.json");
 
 test("catalog v1.0 preserves the supplied package prices, scope and SLA", () => {
   assert.equal(catalog.version, "1.0");
@@ -67,9 +70,18 @@ test("changing catalog data updates both UI and prompt without a second price li
   assert.doesNotMatch(SYSTEM_PROMPT, /Basic Support|Business Support|Remote Support|On-site Engineer|90 000 ₽/);
 });
 
-test("incomplete scenario reaches the provider with separate-user clarification instructions", async () => {
+function configureMockProviderKey(t) {
+  const previous = process.env.OPENAI_API_KEY;
   process.env.OPENAI_API_KEY = "test-only-placeholder-not-a-real-key";
-  const history = [{ role: "user", content: "У нас 20 компьютеров и два сервера. Какой пакет выбрать?" }];
+  t.after(() => {
+    if (previous === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previous;
+  });
+}
+
+test("incomplete scenario reaches the provider with separate-user clarification instructions", async (t) => {
+  configureMockProviderKey(t);
+  const history = [{ role: "user", content: scenarios.T01[0] }];
   let calls = 0;
   const result = await requestOpenAI(history, async (_url, options) => {
     calls++;
@@ -94,4 +106,53 @@ test("nonstandard SLA and mixed schedule require individual assessment and an ho
   assert.match(SYSTEM_PROMPT, /Резюме для менеджера/);
   assert.match(SYSTEM_PROMPT, /Никогда не говори, что отправил данные/);
   assert.match(catalog.common.individual, /Точный отсчёт реакции вне часов поддержки/);
+  assert.match(SYSTEM_PROMPT, /Проверяй часы и дни поддержки отдельно/);
+  assert.match(SYSTEM_PROMPT, /уточни месячный лимит/);
+  assert.match(SYSTEM_PROMPT, /сравни подходящий пакет/);
+});
+
+test("only complete consultation summaries are eligible for copying", () => {
+  const summary = [
+    "Резюме для менеджера",
+    "Требования клиента: 80 пользователей, рабочие дни 08:00–20:00, P1 до 30 минут.",
+    "Решение: BUSINESS, 120 000 ₽/мес. с НДС.",
+    "Открытые вопросы: перечень систем.",
+  ].join("\n");
+  assert.equal(getConsultationSummary(`Подходит BUSINESS.\r\n\r\n**${summary.replaceAll("\n", "\r\n")}**`), summary);
+  assert.equal(getConsultationSummary("Сколько пользователей?"), null);
+  assert.equal(getConsultationSummary(summary.replace("перечень систем.", "")), null);
+  assert.equal(getConsultationSummary(`${summary}\nДополнительный текст после резюме`), null);
+});
+
+test("NDJSON keeps the reply and adds the copyable summary for an individual assessment", async (t) => {
+  configureMockProviderKey(t);
+  const summary = [
+    "Резюме для менеджера",
+    "Требования клиента: 420 пользователей, 24/7, P1 до 10 минут, восстановление до 30 минут.",
+    "Решение: индивидуальная оценка, стандартный SLA не покрывает требования.",
+    "Открытые вопросы: объём мониторинга и количество выездов.",
+  ].join("\n");
+  const text = `Стандартный CRITICAL предусматривает реакцию P1 до 15 минут.\n\n${summary}`;
+  const chat = createChatHandler({ fetchImplementation: async (_url, options) => {
+    assert.equal(JSON.parse(options.body).input[0].content, scenarios.T02[0]);
+    return Response.json({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text }] }],
+    });
+  } });
+  const server = createServer(chat);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const request = http.request(`http://127.0.0.1:${server.address().port}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  const ready = once(request, "response");
+  request.end(JSON.stringify({ messages: [{ role: "user", content: scenarios.T02[0] }] }));
+  const [response] = await ready;
+  assert.match(response.headers["content-type"], /application\/x-ndjson/);
+  let body = "";
+  response.setEncoding("utf8");
+  for await (const chunk of response) body += chunk;
+  assert.deepEqual(JSON.parse(body), { type: "reply", reply: text, summary });
 });

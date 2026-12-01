@@ -78,7 +78,8 @@ button {
   margin-left: auto;
 }
 
-.new-conversation-button {
+.new-conversation-button,
+.copy-summary-button {
   min-height: 44px;
   padding: 9px 14px;
   border: 1px solid var(--line-strong);
@@ -90,11 +91,15 @@ button {
   cursor: pointer;
 }
 
-.new-conversation-button:hover {
+.new-conversation-button:hover,
+.copy-summary-button:hover {
   background: var(--blue-soft);
 }
 
-.new-conversation-button:focus-visible {
+.new-conversation-button:focus-visible,
+.copy-summary-button:focus-visible,
+.catalog-link:focus-visible,
+.summary-actions textarea:focus-visible {
   outline: 3px solid rgba(37, 99, 235, 0.35);
   outline-offset: 2px;
 }
@@ -230,6 +235,29 @@ h1 {
 
 .user-message {
   margin-left: auto;
+}
+
+.summary-actions {
+  margin-top: 8px;
+}
+
+.summary-actions p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.summary-actions p:empty {
+  margin: 0;
+}
+
+.summary-actions textarea {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--text);
 }
 
 .user-message .message-content {
@@ -565,4 +593,5 @@ textarea::placeholder {
 .catalog summary { cursor: pointer; padding: 10px 0; font-weight: 600; line-height: 1.5; }
 .catalog summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 .catalog-terms { margin-top: 18px; }
+.catalog-link { display: inline-flex; min-height: 44px; align-items: center; color: var(--blue-dark); font-size: .875rem; font-weight: 650; text-underline-offset: .2em; }
 @media (max-width: 760px) { .catalog-packages { grid-template-columns: 1fr; } .catalog { padding: 18px; } }

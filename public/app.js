@@ -63,11 +63,44 @@ function createMessage(role, text, options = {}) {
   bubble.textContent = isUser ? text : text.replaceAll("**", "");
 
   content.append(author, bubble);
+  if (!isUser && options.summary) content.append(createSummaryActions(options.summary));
   article.append(content);
   messagesElement.append(article);
   scrollToLatest();
 
   return article;
+}
+
+function createSummaryActions(summary) {
+  const actions = document.createElement("div");
+  actions.className = "summary-actions";
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "copy-summary-button";
+  copy.textContent = "Скопировать резюме";
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const manual = document.createElement("textarea");
+  manual.setAttribute("aria-label", "Резюме для ручного копирования");
+  manual.rows = 5;
+  manual.readOnly = true;
+  manual.value = summary;
+  manual.hidden = true;
+  copy.addEventListener("click", async () => {
+    status.textContent = "";
+    try {
+      await navigator.clipboard.writeText(summary);
+      manual.hidden = true;
+      status.textContent = "Резюме скопировано.";
+    } catch {
+      manual.hidden = false;
+      manual.focus();
+      manual.select();
+      status.textContent = "Резюме выделено. Скопируйте его из поля.";
+    }
+  });
+  actions.append(copy, status, manual);
+  return actions;
 }
 
 function createStatusMessage(text) {
@@ -170,6 +203,7 @@ async function sendMessage(text) {
     }
 
     let reply = "";
+    let summary = "";
     let requestError = "";
     await readChatEvents(response, (event) => {
       if (!isCurrent()) return;
@@ -178,6 +212,7 @@ async function sendMessage(text) {
         scrollToLatest();
       } else if (event.type === "reply" && typeof event.reply === "string") {
         reply = event.reply.trim();
+        summary = typeof event.summary === "string" ? event.summary.trim() : "";
       } else if (event.type === "error") {
         requestError = event.error || ERROR_MESSAGE;
       }
@@ -191,7 +226,7 @@ async function sendMessage(text) {
 
     statusMessage.remove();
     conversation.push({ role: "assistant", content: reply });
-    createMessage("assistant", reply);
+    createMessage("assistant", reply, { summary });
   } catch (error) {
     if (!isCurrent()) return;
     console.error("Chat request failed:", error);

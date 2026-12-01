@@ -14,11 +14,11 @@
     const card = element("article", "", "catalog-card");
     card.append(element("h3", plan.name), element("p", plan.price, "catalog-price"),
       element("p", plan.eligibility), element("p", `Минимальный договор — ${plan.minimumMonths} мес.`),
-      element("p", `Поддержка: ${plan.support}`));
+      element("p", `Поддержка: ${plan.support}`), element("p", `Реакция P1: ${plan.reaction.P1}.`));
     const details = element("details", "");
-    details.append(element("summary", "SLA и состав пакета"));
+    details.append(element("summary", "Остальные условия SLA и состав пакета"));
     for (const [priority, reaction] of Object.entries(plan.reaction)) {
-      details.append(element("p", `Реакция ${priority}: ${reaction}.`));
+      if (priority !== "P1") details.append(element("p", `Реакция ${priority}: ${reaction}.`));
     }
     for (const field of ["visits", "emergency", "monitoring", "reporting", "launch"]) {
       if (plan[field]) details.append(element("p", plan[field]));
