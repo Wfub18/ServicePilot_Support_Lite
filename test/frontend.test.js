@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const catalog = require("../public/catalog");
 
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
@@ -118,7 +119,13 @@ function setup(writeText = async () => {}) {
 test("copies only the consultation summary and reset removes its controls", async () => {
   const copied = [];
   const app = setup(async (text) => copied.push(text));
-  const summary = "Резюме для менеджера\nТребования клиента: 80 пользователей.\nРешение: BUSINESS.\nОткрытые вопросы: Нет.";
+  const business = catalog.packages.find(({ id }) => id === "business");
+  const summary = [
+    "Резюме для менеджера",
+    "Требования клиента: 80 пользователей, выезды и мониторинг не нужны.",
+    `Решение: BUSINESS — ${business.price}. ${business.visits} ${business.monitoring}`,
+    "Открытые вопросы: Нет.",
+  ].join("\n");
   const pending = app.submit("Подберите пакет");
   app.calls[0].resolve(new Response(JSON.stringify({ type: "reply", reply: `Объяснение\n\n${summary}`, summary }) + "\n"));
   await pending;

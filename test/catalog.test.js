@@ -19,6 +19,10 @@ test("catalog v1.0 preserves the supplied package prices, scope and SLA", () => 
   ]);
   assert.deepEqual(catalog.packages.map((p) => p.monitoringDevices), [0, 20, 50]);
   for (const p of catalog.packages) assert.equal(Number(p.price.split(" ₽")[0].replaceAll(" ", "")), p.priceRub);
+  const business = catalog.packages.find(({ id }) => id === "business");
+  assert.equal(business.price, "120 000 ₽/мес. с НДС");
+  assert.equal(business.visits, "4 плановых выезда в месяц в пределах Москвы, каждый до 4 часов.");
+  assert.equal(business.monitoring, "Мониторинг до 20 согласованных серверов или сетевых устройств.");
   assert.deepEqual(catalog.packages.map((p) => p.reaction.P1), [
     "до 60 минут в часы поддержки", "до 30 минут в часы поддержки", "до 15 минут",
   ]);
@@ -124,6 +128,57 @@ test("only complete consultation summaries are eligible for copying", () => {
   assert.equal(getConsultationSummary(`${summary}\nДополнительный текст после резюме`), null);
 });
 
+async function postChat(server, messages) {
+  const request = http.request(`http://127.0.0.1:${server.address().port}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  const ready = once(request, "response");
+  request.end(JSON.stringify({ messages }));
+  const [response] = await ready;
+  assert.match(response.headers["content-type"], /application\/x-ndjson/);
+  let body = "";
+  response.setEncoding("utf8");
+  for await (const chunk of response) body += chunk;
+  return JSON.parse(body);
+}
+
+test("T01 sends Business inclusions and VAT wording and carries them into the copyable summary", async (t) => {
+  configureMockProviderKey(t);
+  const business = catalog.packages.find(({ id }) => id === "business");
+  const clarification = "Сколько пользователей и офисов? Какой график, реакция P1 и бюджет нужны?";
+  const inclusions = `${business.visits} ${business.monitoring}`;
+  const recommendation = `Рекомендую BUSINESS за ${business.price}, минимум 6 месяцев. Поддержка в рабочие дни 08:00–20:00, P1 до 30 минут. ${inclusions} Пользоваться этими услугами необязательно.`;
+  const summary = [
+    "Резюме для менеджера",
+    "Требования клиента: 80 пользователей, один офис, рабочие дни 08:00–20:00, P1 до 30 минут. Выезды и мониторинг не нужны.",
+    `Решение: BUSINESS — ${business.price}. ${inclusions}`,
+    "Открытые вопросы: Нет.",
+  ].join("\n");
+  const firstTurn = [{ role: "user", content: scenarios.T01[0] }];
+  const secondTurn = [...firstTurn, { role: "assistant", content: clarification }, { role: "user", content: scenarios.T01[1] }];
+  const fullReply = `${recommendation}\n\n${summary}`;
+  let calls = 0;
+  const chat = createChatHandler({ fetchImplementation: async (_url, options) => {
+    const { input, instructions } = JSON.parse(options.body);
+    assert.deepEqual(input, [firstTurn, secondTurn][calls]);
+    for (const fact of [business.price, business.visits, business.monitoring]) assert.ok(instructions.includes(fact));
+    assert.match(instructions, /цену из поля price дословно, включая «с НДС»/);
+    assert.match(instructions, /в рекомендации и резюме отдельно укажи его потребность и фактические условия/);
+    assert.match(instructions, /Если услуги входят в пакет, скажи, что клиенту не обязательно ими пользоваться/);
+    assert.match(instructions, /Решение: рекомендованный пакет с точной учебной ценой из поля price/);
+    const text = calls++ === 0 ? clarification : fullReply;
+    return Response.json({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text }] }] });
+  } });
+  const server = createServer(chat);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  assert.deepEqual(await postChat(server, firstTurn), { type: "reply", reply: clarification });
+  assert.deepEqual(await postChat(server, secondTurn), { type: "reply", reply: fullReply, summary });
+  assert.equal(calls, 2);
+});
+
 test("NDJSON keeps the reply and adds the copyable summary for an individual assessment", async (t) => {
   configureMockProviderKey(t);
   const summary = [
@@ -143,16 +198,6 @@ test("NDJSON keeps the reply and adds the copyable summary for an individual ass
   const server = createServer(chat);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
-  const request = http.request(`http://127.0.0.1:${server.address().port}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-  });
-  const ready = once(request, "response");
-  request.end(JSON.stringify({ messages: [{ role: "user", content: scenarios.T02[0] }] }));
-  const [response] = await ready;
-  assert.match(response.headers["content-type"], /application\/x-ndjson/);
-  let body = "";
-  response.setEncoding("utf8");
-  for await (const chunk of response) body += chunk;
-  assert.deepEqual(JSON.parse(body), { type: "reply", reply: text, summary });
+  const result = await postChat(server, [{ role: "user", content: scenarios.T02[0] }]);
+  assert.deepEqual(result, { type: "reply", reply: text, summary });
 });
