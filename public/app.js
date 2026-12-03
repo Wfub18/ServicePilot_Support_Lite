@@ -63,7 +63,7 @@ function createMessage(role, text, options = {}) {
   bubble.textContent = isUser ? text : text.replaceAll("**", "");
 
   content.append(author, bubble);
-  if (!isUser && options.summary) content.append(createSummaryActions(options.summary));
+  if (!isUser && options.summary) content.append(createCopyActions(options.summary));
   article.append(content);
   messagesElement.append(article);
   scrollToLatest();
@@ -71,36 +71,122 @@ function createMessage(role, text, options = {}) {
   return article;
 }
 
-function createSummaryActions(summary) {
+function createCopyActions(text, {
+  buttonLabel = "Скопировать резюме",
+  fieldLabel = "Резюме для ручного копирования",
+  successMessage = "Резюме скопировано.",
+  fallbackMessage = "Резюме выделено. Скопируйте его из поля.",
+  showText = false,
+} = {}) {
   const actions = document.createElement("div");
   actions.className = "summary-actions";
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "copy-summary-button";
-  copy.textContent = "Скопировать резюме";
+  copy.textContent = buttonLabel;
   const status = document.createElement("p");
   status.setAttribute("role", "status");
   const manual = document.createElement("textarea");
-  manual.setAttribute("aria-label", "Резюме для ручного копирования");
+  manual.setAttribute("aria-label", fieldLabel);
   manual.rows = 5;
   manual.readOnly = true;
-  manual.value = summary;
-  manual.hidden = true;
+  manual.value = text;
+  manual.hidden = !showText;
   copy.addEventListener("click", async () => {
     status.textContent = "";
     try {
-      await navigator.clipboard.writeText(summary);
-      manual.hidden = true;
-      status.textContent = "Резюме скопировано.";
+      await navigator.clipboard.writeText(text);
+      manual.hidden = !showText;
+      status.textContent = successMessage;
     } catch {
       manual.hidden = false;
       manual.focus();
       manual.select();
-      status.textContent = "Резюме выделено. Скопируйте его из поля.";
+      status.textContent = fallbackMessage;
     }
   });
   actions.append(copy, status, manual);
   return actions;
+}
+
+function setupEquipmentRequest(dialog) {
+  const equipmentForm = dialog.querySelector("#equipment-form");
+  const positions = dialog.querySelector("#equipment-positions");
+  const addButton = dialog.querySelector("#add-equipment-position");
+  const result = dialog.querySelector("#equipment-result");
+  const template = document.querySelector("#equipment-position-template");
+
+  function updatePositions() {
+    Array.from(positions.children).forEach((position, index) => {
+      position.querySelector("legend").textContent = `Позиция ${index + 1}`;
+      const removeButton = position.querySelector("[data-remove-position]");
+      removeButton.hidden = positions.children.length === 1;
+      removeButton.setAttribute("aria-label", `Удалить позицию ${index + 1}`);
+    });
+    result.replaceChildren();
+  }
+
+  function addPosition() {
+    const position = template.content.firstElementChild.cloneNode(true);
+    position.querySelector("[data-remove-position]").addEventListener("click", () => {
+      const next = position.nextElementSibling || position.previousElementSibling;
+      position.remove();
+      updatePositions();
+      next.querySelector("input").focus();
+    });
+    positions.append(position);
+    updatePositions();
+    return position;
+  }
+
+  addPosition();
+  addButton.addEventListener("click", () => addPosition().querySelector("input").focus());
+  document.querySelector("#open-equipment-request").addEventListener("click", () => dialog.showModal());
+  dialog.querySelector("#close-equipment-request").addEventListener("click", () => dialog.close());
+
+  equipmentForm.addEventListener("input", (event) => {
+    event.target.setCustomValidity("");
+    result.replaceChildren();
+  });
+
+  equipmentForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const invalidField = Array.from(equipmentForm.querySelectorAll("[required]")).find((field) =>
+      !field.value.trim() || (field.type === "number" && !Number.isSafeInteger(field.valueAsNumber)));
+    if (invalidField) {
+      invalidField.setCustomValidity(invalidField.type === "number"
+        ? "Укажите целое количество оборудования."
+        : "Заполните это поле.");
+      invalidField.reportValidity();
+      return;
+    }
+
+    const data = new FormData(equipmentForm);
+    const manufacturers = data.getAll("manufacturer");
+    const models = data.getAll("model");
+    const quantities = data.getAll("quantity");
+    const items = manufacturers.map((manufacturer, index) =>
+      `${index + 1}. ${manufacturer.trim()} ${models[index].trim()} — ${Number(quantities[index])} шт.`);
+    const supportStatus = data.get("supportStatus").trim();
+    const text = [
+      "Заявка на поддержку оборудования",
+      `Город или площадка: ${data.get("location").trim()}`,
+      "Оборудование:",
+      ...items,
+      `Текущая гарантия или контракт: ${supportStatus || "требуется уточнить"}`,
+      `Требуемые условия поддержки (SLA): ${data.get("sla").trim()}`,
+      "Следующий шаг: передать заявку менеджеру для оценки условий и стоимости.",
+    ].join("\n");
+    const actions = createCopyActions(text, {
+      buttonLabel: "Скопировать заявку",
+      fieldLabel: "Подготовленная заявка для менеджера",
+      successMessage: "Заявка скопирована.",
+      fallbackMessage: "Заявка выделена. Скопируйте её из поля.",
+      showText: true,
+    });
+    result.replaceChildren(actions);
+    actions.querySelector("button").focus();
+  });
 }
 
 function createStatusMessage(text) {
@@ -262,4 +348,6 @@ input.addEventListener("keydown", (event) => {
   }
 });
 
+const equipmentDialog = document.querySelector("#equipment-request");
+if (equipmentDialog) setupEquipmentRequest(equipmentDialog);
 input.focus();

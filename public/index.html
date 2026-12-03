@@ -32,6 +32,7 @@
         </div>
         <div class="topbar-actions">
           <a class="catalog-link" href="#catalog-heading">Сравнить пакеты</a>
+          <button id="open-equipment-request" class="equipment-button" type="button">Поддержка оборудования</button>
           <button id="new-conversation-button" class="new-conversation-button" type="button">Новый диалог</button>
         </div>
       </header>
@@ -84,6 +85,48 @@
         <a class="catalog-link" href="#message-input">Вернуться к консультации</a>
       </section>
     </div>
+
+    <dialog id="equipment-request" class="equipment-dialog" aria-labelledby="equipment-heading">
+      <header class="equipment-header">
+        <h2 id="equipment-heading">Заявка на поддержку оборудования</h2>
+        <button id="close-equipment-request" class="equipment-button" type="button">Закрыть</button>
+      </header>
+      <form id="equipment-form">
+        <div id="equipment-positions" class="equipment-positions"></div>
+        <button id="add-equipment-position" class="equipment-button" type="button">Добавить позицию</button>
+        <div class="equipment-requirements">
+          <label>Город или площадка
+            <input name="location" required maxlength="160" placeholder="Например, Москва, основной ЦОД" />
+          </label>
+          <label>Текущая гарантия или контракт (если известно)
+            <input name="supportStatus" maxlength="160" placeholder="Например, гарантия заканчивается в марте" />
+          </label>
+          <label>Требуемые условия поддержки (SLA)
+            <textarea name="sla" required rows="3" maxlength="1000" placeholder="Например, поддержка 24/7, реакция P1 до 30 минут. Укажите срок выезда или восстановления, если важен."></textarea>
+          </label>
+        </div>
+        <button class="equipment-button equipment-submit" type="submit">Сформировать заявку</button>
+      </form>
+      <div id="equipment-result"></div>
+    </dialog>
+
+    <template id="equipment-position-template">
+      <fieldset class="equipment-position">
+        <legend></legend>
+        <div class="equipment-fields">
+          <label>Производитель
+            <input name="manufacturer" required maxlength="100" placeholder="HPE" />
+          </label>
+          <label>Модель
+            <input name="model" required maxlength="160" placeholder="ProLiant DL380 Gen10" />
+          </label>
+          <label>Количество
+            <input name="quantity" type="number" required min="1" step="1" inputmode="numeric" />
+          </label>
+        </div>
+        <button class="equipment-button" type="button" data-remove-position>Удалить позицию</button>
+      </fieldset>
+    </template>
 
     <script src="/catalog.js" defer></script>
     <script src="/catalog-view.js" defer></script>

@@ -79,6 +79,7 @@ button {
 }
 
 .new-conversation-button,
+.equipment-button,
 .copy-summary-button {
   min-height: 44px;
   padding: 9px 14px;
@@ -92,11 +93,15 @@ button {
 }
 
 .new-conversation-button:hover,
+.equipment-button:hover,
 .copy-summary-button:hover {
   background: var(--blue-soft);
 }
 
 .new-conversation-button:focus-visible,
+.equipment-button:focus-visible,
+.equipment-dialog input:focus-visible,
+.equipment-dialog textarea:focus-visible,
 .copy-summary-button:focus-visible,
 .catalog-link:focus-visible,
 .summary-actions textarea:focus-visible {
@@ -258,6 +263,110 @@ h1 {
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   color: var(--text);
+}
+
+.equipment-dialog {
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.equipment-dialog::backdrop {
+  background: rgba(21, 32, 51, 0.48);
+}
+
+.equipment-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.equipment-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+#equipment-form,
+.equipment-positions,
+.equipment-requirements,
+.equipment-fields {
+  display: grid;
+  gap: 12px;
+}
+
+#equipment-form > button,
+.equipment-position > button {
+  justify-self: start;
+}
+
+.equipment-position {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.equipment-position legend,
+.equipment-dialog label {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.equipment-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(6.5rem, 0.6fr);
+}
+
+.equipment-position > button:not([hidden]) {
+  margin-top: 12px;
+}
+
+.equipment-dialog label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+
+.equipment-dialog label input,
+.equipment-dialog label textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.equipment-submit {
+  color: white;
+  background: var(--blue);
+}
+
+.equipment-submit:hover {
+  background: var(--blue-dark);
+}
+
+#equipment-result textarea {
+  min-height: 10rem;
+}
+
+@media (max-width: 560px) {
+  .equipment-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .user-message .message-content {
