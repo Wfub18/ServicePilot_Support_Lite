@@ -42,7 +42,7 @@ async function withServer(t, handler, run) {
 
 test("local assets and private paths", async (t) => {
   await withServer(t, createChatHandler(), async (request) => {
-    for (const path of ["/", "/app.js", "/styles.css", "/favicon.svg", "/catalog.js", "/catalog-view.js"]) {
+    for (const path of ["/", "/app.js", "/styles.css", "/favicon.svg", "/catalog.js", "/catalog-view.js", "/advisory.js"]) {
       assert.equal((await request({ path, method: "GET", body: "" })).status, 200);
     }
     for (const path of ["/.env", "/server.js", "/ServicePilot_Support_Lite_SUBMIT.zip"]) {
@@ -317,6 +317,6 @@ test("deployment configuration exposes only frontend assets", () => {
   assert.equal(config.outputDirectory, "public");
   assert.equal(config.functions["api/chat.js"].maxDuration, 120);
   assert.equal(config.functions["api/chat.js"].supportsCancellation, true);
-  assert.deepEqual(fs.readdirSync("public").sort(), ["app.js", "catalog-view.js", "catalog.js", "favicon.svg", "index.html", "styles.css"]);
+  assert.deepEqual(fs.readdirSync("public").sort(), ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "favicon.svg", "index.html", "styles.css"]);
   assert.equal(JSON.parse(fs.readFileSync("package.json")).engines.node, "24.x");
 });

@@ -28,4 +28,19 @@
     packages.append(card);
   }
   for (const text of Object.values(catalog.common)) common.append(element("p", text));
+
+  const guide = document.querySelector("#advisory-guide");
+  if (guide) {
+    const { knowledge } = globalThis.ServicePilotAdvisory;
+    guide.append(element("p", knowledge.scope), element("h3", "Что можно оценить по оборудованию"));
+    const equipment = element("dl", "", "advisory-list");
+    for (const { name, scope, check } of knowledge.equipment) {
+      equipment.append(element("dt", name), element("dd", `${scope} На консультации: ${check}`));
+    }
+    const services = element("dl", "", "advisory-list");
+    for (const { name, when } of knowledge.services) {
+      services.append(element("dt", name), element("dd", when));
+    }
+    guide.append(equipment, element("h3", "Какие услуги стоит рассмотреть"), services);
+  }
 })();

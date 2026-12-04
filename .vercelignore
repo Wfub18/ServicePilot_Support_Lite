@@ -11,6 +11,7 @@
 /public/*
 !/public/index.html
 !/public/app.js
+!/public/advisory.js
 !/public/catalog.js
 !/public/catalog-view.js
 !/public/styles.css

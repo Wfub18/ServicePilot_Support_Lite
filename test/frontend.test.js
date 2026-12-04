@@ -127,8 +127,11 @@ test("copies only the consultation summary and reset removes its controls", asyn
     "Открытые вопросы: Нет.",
   ].join("\n");
   const pending = app.submit("Подберите пакет");
-  app.calls[0].resolve(new Response(JSON.stringify({ type: "reply", reply: `Объяснение\n\n${summary}`, summary }) + "\n"));
+  const formattedSummary = summary.split("\n").map((line) => `  **${line}** `).join("\r\n");
+  app.calls[0].resolve(new Response(JSON.stringify({ type: "reply", reply: `Объяснение\n\n${formattedSummary}`, summary }) + "\n"));
   await pending;
+  assert.match(app.messages.textContent, /Объяснение/);
+  assert.doesNotMatch(app.messages.textContent, /Резюме для менеджера/);
   const actions = app.messages.children.at(-1).children.at(-1).children.at(-1);
   const [copy, status, manual] = actions.children;
   assert.equal(copy.type, "button");

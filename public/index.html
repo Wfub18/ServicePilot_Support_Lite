@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="AI-администратор компании ServicePilot Support"
+      content="AI-консультант по IT-поддержке ServicePilot Support"
     />
     <title>ServicePilot Support</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -22,68 +22,129 @@
               <circle cx="19" cy="16" r="1.5" />
             </svg>
           </div>
-          <div>
-            <h1>ServicePilot Support</h1>
-            <div class="status-line">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>AI-администратор</span>
-            </div>
-          </div>
+          <span class="brand-name">ServicePilot<span class="brand-support"> Support</span></span>
         </div>
         <div class="topbar-actions">
-          <a class="catalog-link" href="#catalog-heading">Сравнить пакеты</a>
-          <button id="open-equipment-request" class="equipment-button" type="button">Поддержка оборудования</button>
+          <a class="catalog-link" href="#catalog-heading">Каталог</a>
           <button id="new-conversation-button" class="new-conversation-button" type="button">Новый диалог</button>
         </div>
       </header>
 
-      <main class="chat-card" aria-label="Чат с AI-администратором">
-        <section
-          id="messages"
-          class="messages"
-          aria-live="polite"
-          aria-relevant="additions"
-        >
-          <article class="message assistant-message">
-            <div class="avatar" aria-hidden="true">SP</div>
-            <div class="message-content">
-              <span class="message-author">AI-администратор</span>
-              <div class="bubble">Здравствуйте! Я учебный AI-консультант ServicePilot Support. Помогу уточнить требования и подобрать поддержку по учебному каталогу. Сколько пользователей и компьютеров у вас, какой график поддержки нужен?</div>
-            </div>
-          </article>
+      <main>
+        <section class="intro" aria-labelledby="main-heading">
+          <h1 id="main-heading">Подберите IT-поддержку<br class="desktop-break" /> для своего бизнеса</h1>
+          <p>Уточните, что важно для бизнеса, сравните условия поддержки и подготовьте заявку на оценку.</p>
+          <div class="starting-points">
+            <button id="draft-office-question" class="start-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+              <span>Подобрать пакет для офиса</span>
+            </button>
+            <button id="open-equipment-request" class="start-button" type="button" data-open-dialog="equipment-request">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6m-6 9h6"/></svg>
+              <span>Разобрать серверы и СХД</span>
+            </button>
+            <button id="open-tco" class="start-button" type="button" data-open-dialog="tco-dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg>
+              <span>Сравнить два варианта поддержки</span>
+            </button>
+          </div>
         </section>
 
+        <div class="consultation-workspace">
+          <section class="chat-card" aria-labelledby="chat-heading">
+            <div class="chat-header">
+              <h2 id="chat-heading">Консультация с AI</h2>
+            </div>
+            <section
+              id="messages"
+              class="messages"
+              aria-live="polite"
+              aria-relevant="additions"
+            >
+              <article class="message assistant-message">
+                <div class="avatar" aria-hidden="true">SP</div>
+                <div class="message-content">
+                  <span class="message-author">AI-консультант</span>
+                  <div class="bubble">Что нужно поддерживать и какие процессы остановятся, если эти системы выйдут из строя?</div>
+                </div>
+              </article>
+            </section>
 
-        <form id="chat-form" class="composer">
-          <label class="sr-only" for="message-input">Введите сообщение</label>
-          <textarea
-            id="message-input"
-            name="message"
-            rows="1"
-            maxlength="4000"
-            placeholder="Напишите ваш вопрос…"
-            autocomplete="off"
-            required
-          ></textarea>
-          <button id="send-button" type="submit" aria-label="Отправить сообщение">
-            <span>Отправить</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m5 12 14-7-4.5 14-3-5.5L5 12Zm6.5 1.5L19 5" />
-            </svg>
+
+            <form id="chat-form" class="composer">
+              <label class="sr-only" for="message-input">Введите сообщение</label>
+              <textarea
+                id="message-input"
+                name="message"
+                rows="1"
+                maxlength="4000"
+                placeholder="Опишите вашу IT-задачу…"
+                autocomplete="off"
+                required
+              ></textarea>
+              <button id="send-button" type="submit" aria-label="Отправить сообщение">
+                <span>Отправить</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m5 12 14-7-4.5 14-3-5.5L5 12Zm6.5 1.5L19 5" />
+                </svg>
+              </button>
+            </form>
+            <p class="composer-hint" id="draft-status" role="status"></p>
+          </section>
+          <button id="toggle-support-map" class="equipment-button map-toggle" type="button" aria-expanded="false" aria-controls="support-map">
+            Итоги консультации
           </button>
-        </form>
-        <p class="composer-hint">Enter — отправить · Shift + Enter — новая строка</p>
+          <aside class="support-map" id="support-map" aria-labelledby="support-map-heading">
+            <header class="map-header">
+              <h2 id="support-map-heading">Карта поддержки</h2>
+              <p>Данные из форм и расчёта</p>
+            </header>
+            <div id="map-content" class="map-content"></div>
+            <details id="map-confirmation" class="map-confirmation">
+              <summary>Уточнить требования</summary>
+              <form id="map-form" class="map-form">
+                <label>Системы и сервисы
+                  <input name="systems" maxlength="160" placeholder="Например, рабочие места, VPN" />
+                </label>
+                <label>Зависимые бизнес-процессы
+                  <input name="processes" maxlength="200" placeholder="Например, приём заказов" />
+                </label>
+                <label>Пользователи
+                  <input name="users" type="number" min="1" step="1" inputmode="numeric" />
+                </label>
+                <label>Нужный график и время реакции
+                  <input name="supportTerms" maxlength="200" placeholder="Например, будни 08:00–20:00, P1 30 минут" />
+                </label>
+                <label>Стандартный пакет для проверки
+                  <select name="package"><option value="">Не выбран</option></select>
+                </label>
+                <label class="map-checkbox">
+                  <input type="checkbox" name="customTerms" />
+                  Нужен смешанный график или гарантия восстановления
+                </label>
+              </form>
+            </details>
+            <div class="map-actions">
+              <button class="equipment-button" type="button" data-open-dialog="tco-dialog">Сравнить затраты</button>
+              <button class="equipment-button" type="button" data-open-dialog="equipment-request">Подготовить заявку</button>
+            </div>
+          </aside>
+        </div>
+        <section class="catalog" aria-labelledby="catalog-heading">
+          <h2 id="catalog-heading">Учебный каталог поддержки</h2>
+          <p id="catalog-notice">Учебный каталог. Все условия и цены вымышлены.</p>
+          <div id="catalog-packages" class="catalog-packages"></div>
+          <details class="catalog-terms">
+            <summary>Общие условия и границы SLA</summary>
+            <div id="catalog-common"></div>
+          </details>
+          <details class="catalog-terms">
+            <summary>Оборудование и дополнительные услуги</summary>
+            <div id="advisory-guide"></div>
+          </details>
+          <a class="catalog-link" href="#message-input">Вернуться к консультации</a>
+        </section>
       </main>
-      <section class="catalog" aria-labelledby="catalog-heading">
-        <h2 id="catalog-heading">Учебный каталог поддержки</h2>
-        <p id="catalog-notice">Учебный каталог. Все условия и цены вымышлены.</p>
-        <div id="catalog-packages" class="catalog-packages"></div>
-        <details class="catalog-terms">
-          <summary>Общие условия и границы SLA</summary>
-          <div id="catalog-common"></div>
-        </details>
-        <a class="catalog-link" href="#message-input">Вернуться к консультации</a>
-      </section>
     </div>
 
     <dialog id="equipment-request" class="equipment-dialog" aria-labelledby="equipment-heading">
@@ -91,19 +152,29 @@
         <h2 id="equipment-heading">Заявка на поддержку оборудования</h2>
         <button id="close-equipment-request" class="equipment-button" type="button">Закрыть</button>
       </header>
+      <p class="dialog-note">Укажите серверы, СХД или другие системы. Если модель, количество или SLA ещё неизвестны, их можно уточнить после подготовки заявки.</p>
       <form id="equipment-form">
         <div id="equipment-positions" class="equipment-positions"></div>
         <button id="add-equipment-position" class="equipment-button" type="button">Добавить позицию</button>
         <div class="equipment-requirements">
           <label>Город или площадка
-            <input name="location" required maxlength="160" placeholder="Например, Москва, основной ЦОД" />
+            <input name="location" maxlength="160" placeholder="Например, Москва, основной ЦОД" />
           </label>
           <label>Текущая гарантия или контракт (если известно)
             <input name="supportStatus" maxlength="160" placeholder="Например, гарантия заканчивается в марте" />
           </label>
           <label>Требуемые условия поддержки (SLA)
-            <textarea name="sla" required rows="3" maxlength="1000" placeholder="Например, поддержка 24/7, реакция P1 до 30 минут. Укажите срок выезда или восстановления, если важен."></textarea>
+            <textarea name="sla" rows="3" maxlength="1000" placeholder="Например, поддержка 24/7, реакция P1 до 30 минут. Укажите срок выезда или восстановления, если важен."></textarea>
           </label>
+          <fieldset class="equipment-position equipment-business">
+            <legend>Влияние на бизнес</legend>
+            <label>Какие процессы зависят от оборудования
+              <input name="businessProcess" maxlength="200" placeholder="Например, обработка заказов и отгрузка" />
+            </label>
+            <label>Что произойдёт при сбое, какой простой допустим
+              <textarea name="businessImpact" rows="3" maxlength="1000" placeholder="Например, отгрузка остановится. Ручной обход возможен на два часа."></textarea>
+            </label>
+          </fieldset>
         </div>
         <button class="equipment-button equipment-submit" type="submit">Сформировать заявку</button>
       </form>
@@ -113,22 +184,75 @@
     <template id="equipment-position-template">
       <fieldset class="equipment-position">
         <legend></legend>
+        <label>Группа оборудования или сервисов
+          <select name="group"><option value="">Выберите группу</option></select>
+        </label>
+        <p class="dialog-note position-check" hidden></p>
         <div class="equipment-fields">
           <label>Производитель
-            <input name="manufacturer" required maxlength="100" placeholder="HPE" />
+            <input name="manufacturer" maxlength="100" placeholder="HPE" />
           </label>
           <label>Модель
-            <input name="model" required maxlength="160" placeholder="ProLiant DL380 Gen10" />
+            <input name="model" maxlength="160" placeholder="ProLiant DL380 Gen10" />
           </label>
           <label>Количество
-            <input name="quantity" type="number" required min="1" step="1" inputmode="numeric" />
+            <input name="quantity" type="number" min="1" step="1" inputmode="numeric" />
           </label>
         </div>
         <button class="equipment-button" type="button" data-remove-position>Удалить позицию</button>
       </fieldset>
     </template>
 
+    <dialog id="tco-dialog" class="equipment-dialog tco-dialog" aria-labelledby="tco-heading">
+      <header class="equipment-header">
+        <h2 id="tco-heading">Сравнение затрат на поддержку</h2>
+        <button id="close-tco" class="equipment-button" type="button">Закрыть</button>
+      </header>
+      <p class="tco-note">Сравните одинаковый объём поддержки за один период. Укажите все суммы с одинаковым учётом НДС, а запчасти и выезды включите в расчёт один раз.</p>
+      <div class="tco-tools">
+        <button id="load-tco-example" class="equipment-button" type="button">Загрузить учебный пример</button>
+        <button id="clear-tco" class="equipment-button" type="button">Очистить расчёт</button>
+        <p id="tco-example-notice" class="clarification" hidden>Учебный пример. Все цифры условные, даже если вы их отредактировали.</p>
+      </div>
+      <form id="tco-form">
+        <div class="tco-options">
+          <label>Период, месяцев
+            <input name="months" type="number" required min="1" step="1" inputmode="numeric" value="12" />
+          </label>
+          <label>Оценка потерь от простоя, ₽/ч (если известна)
+            <input name="downtimeRate" type="number" min="0" step="1" inputmode="numeric" />
+          </label>
+        </div>
+        <div id="tco-options" class="tco-options"></div>
+        <p class="tco-note">Введите 0 для расходов, которых нет. Если потери от простоя неизвестны, оставьте их поля пустыми. Расчёт покажет прямые затраты и отдельно отметит недостающую оценку.</p>
+        <button class="equipment-button equipment-submit" type="submit">Рассчитать TCO</button>
+      </form>
+      <div id="tco-result" aria-live="polite"></div>
+    </dialog>
+
+    <template id="tco-option-template">
+      <fieldset class="equipment-position tco-option">
+        <legend></legend>
+        <label>Договоры поддержки и подписки, ₽/мес.
+          <input name="contract" type="number" required min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>Внутренняя команда и эксплуатация, ₽/мес.
+          <input name="operations" type="number" required min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>Разовые закупки, внедрение и миграция, ₽ за период
+          <input name="oneTime" type="number" required min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>Ремонт, детали и выезды вне договора, ₽ за период
+          <input name="repairs" type="number" required min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>Ожидаемый простой, часов за период (если известен)
+          <input name="downtimeHours" type="number" min="0" step="any" inputmode="decimal" />
+        </label>
+      </fieldset>
+    </template>
+
     <script src="/catalog.js" defer></script>
+    <script src="/advisory.js" defer></script>
     <script src="/catalog-view.js" defer></script>
     <script src="/app.js" defer></script>
   </body>

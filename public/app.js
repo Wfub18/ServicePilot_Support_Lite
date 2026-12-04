@@ -3,6 +3,7 @@ const input = document.querySelector("#message-input");
 const sendButton = document.querySelector("#send-button");
 const messagesElement = document.querySelector("#messages");
 const newConversationButton = document.querySelector("#new-conversation-button");
+const draftStatus = document.querySelector("#draft-status");
 const initialGreeting = messagesElement.firstElementChild.cloneNode(true);
 
 const ERROR_MESSAGE = "Сейчас не удалось получить ответ. Пожалуйста, попробуйте ещё раз.";
@@ -22,6 +23,10 @@ function startNewConversation() {
   messagesElement.replaceChildren(initialGreeting.cloneNode(true));
   messagesElement.scrollTo({ top: 0, behavior: "instant" });
   input.value = "";
+  if (draftStatus) draftStatus.textContent = "";
+  resetEquipment?.();
+  resetTco?.();
+  supportMap?.reset();
   resizeInput();
   setSending(false);
   input.focus();
@@ -32,6 +37,16 @@ function scrollToLatest() {
     top: messagesElement.scrollHeight,
     behavior: "smooth",
   });
+}
+
+function visibleReply(text, summary) {
+  const reply = text.replaceAll("**", "");
+  if (!summary) return reply;
+  const lines = reply.trimEnd().split(/\r?\n/);
+  const summaryLines = summary.split("\n");
+  const lastLines = lines.slice(-summaryLines.length).map((line) => line.trim()).join("\n");
+  if (lastLines !== summary) return reply;
+  return lines.slice(0, -summaryLines.length).join("\n").trimEnd();
 }
 
 function createMessage(role, text, options = {}) {
@@ -56,13 +71,14 @@ function createMessage(role, text, options = {}) {
 
   const author = document.createElement("span");
   author.className = "message-author";
-  author.textContent = isUser ? "Вы" : "AI-администратор";
+  author.textContent = isUser ? "Вы" : "AI-консультант";
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
-  bubble.textContent = isUser ? text : text.replaceAll("**", "");
+  bubble.textContent = isUser ? text : visibleReply(text, options.summary);
 
-  content.append(author, bubble);
+  content.append(author);
+  if (bubble.textContent) content.append(bubble);
   if (!isUser && options.summary) content.append(createCopyActions(options.summary));
   article.append(content);
   messagesElement.append(article);
@@ -109,12 +125,206 @@ function createCopyActions(text, {
   return actions;
 }
 
-function setupEquipmentRequest(dialog) {
+function prepareDraft(text, status, dialog) {
+  const draft = [input.value.trim(), text].filter(Boolean).join("\n\n");
+  if (isSending || draft.length > input.maxLength) {
+    status.textContent = isSending
+      ? "Дождитесь текущего ответа, затем добавьте данные в чат."
+      : "В черновике не хватает места. Сократите его или скопируйте данные отдельно.";
+    return;
+  }
+  dialog?.close();
+  input.value = draft;
+  draftStatus.textContent = "Данные добавлены в черновик. Отправьте сообщение, когда будете готовы.";
+  resizeInput();
+  input.focus();
+}
+
+function addDiscussionAction(actions, dialog, text) {
+  const status = actions.querySelector("[role=status]");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "equipment-button discuss-button";
+  button.textContent = "Обсудить с AI";
+  button.addEventListener("click", () => prepareDraft(text, status, dialog));
+  actions.insertBefore(button, status);
+}
+
+const NEEDS_CLARIFICATION = "Требует уточнения";
+
+function readFields(container) {
+  return Object.fromEntries(Array.from(container.elements)
+    .filter((field) => field.name)
+    .map((field) => [field.name, field.value.trim()]));
+}
+
+function formatEquipment({ group, manufacturer, model, quantity }) {
+  const name = [manufacturer, model].filter(Boolean).join(" ");
+  const description = [group, name].filter(Boolean).join(" · ") || "Оборудование";
+  return `${description} — ${quantity ? `${quantity} шт.` : "количество требует уточнения"}${model ? "" : ", модель требует уточнения"}`;
+}
+
+function setupSupportMap(map) {
+  const mapForm = map.querySelector("#map-form");
+  const content = map.querySelector("#map-content");
+  const toggle = document.querySelector("#toggle-support-map");
+  const catalog = globalThis.ServicePilotCatalog;
+  let equipment = { items: [] };
+  let comparison;
+
+  function readConfirmed() {
+    const data = readFields(mapForm);
+    if (!mapForm.elements.users.validity.valid || !Number.isSafeInteger(Number(data.users))) data.users = "";
+    return {
+      ...data,
+      customTerms: mapForm.elements.customTerms.checked,
+      plan: catalog.packages.find(({ id }) => id === data.package),
+    };
+  }
+
+  function section(title) {
+    const element = document.createElement("section");
+    element.className = "map-section";
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    element.append(heading);
+    return element;
+  }
+
+  function addParagraph(element, text, className = "") {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    paragraph.className = className;
+    element.append(paragraph);
+  }
+
+  function render() {
+    const office = readConfirmed();
+    const systems = section("Системы и бизнес-процессы");
+    const supported = [office.systems, ...equipment.items.map(formatEquipment)].filter(Boolean);
+    const processes = [...new Set([office.processes, equipment.businessProcess].filter(Boolean))];
+    addParagraph(systems, supported.length ? supported.join("; ") : `Системы · ${NEEDS_CLARIFICATION}`,
+      supported.length ? "" : "clarification");
+    addParagraph(systems, processes.length ? `Процессы · ${processes.join("; ")}` : `Процессы · ${NEEDS_CLARIFICATION}`,
+      processes.length ? "" : "clarification");
+    if (equipment.businessImpact) addParagraph(systems, `Последствия сбоя · ${equipment.businessImpact}`);
+
+    const requirements = section("Подтверждённые требования");
+    const confirmed = [
+      office.users && `${office.users} польз.`,
+      equipment.location && `Площадка · ${equipment.location}`,
+      office.supportTerms && `График и реакция · ${office.supportTerms}`,
+      equipment.sla && `Требуемый SLA · ${equipment.sla}`,
+      equipment.supportStatus && `Текущий контракт · ${equipment.supportStatus}`,
+      office.customTerms && "Смешанный график или гарантия восстановления",
+    ].filter(Boolean);
+    if (confirmed.length) {
+      const list = document.createElement("ul");
+      for (const value of confirmed) {
+        const item = document.createElement("li");
+        item.textContent = value;
+        list.append(item);
+      }
+      requirements.append(list);
+    }
+    const questions = [];
+    if (!office.users && !equipment.items.length) questions.push("число пользователей");
+    if (!equipment.location) questions.push("площадка");
+    if (!(office.supportTerms || equipment.sla)) questions.push("график и реакция");
+    if (!equipment.businessImpact) questions.push("допустимый простой");
+    if (equipment.items.length && !equipment.supportStatus) questions.push("гарантия или контракт");
+    if (questions.length) addParagraph(requirements, `${NEEDS_CLARIFICATION} · ${questions.join(", ")}`, "clarification");
+
+    const coverage = section("Стандарт и индивидуальная оценка");
+    if (office.plan) {
+      const { name, price, support, reaction, visits, monitoring, users } = office.plan;
+      addParagraph(coverage, `${name} · ${price} (учебный каталог)`);
+      addParagraph(coverage, `${support} Реакция P1 — ${reaction.P1}. ${visits} ${monitoring}`);
+      if (office.users && (Number(office.users) < users.min || Number(office.users) > users.max)) {
+        addParagraph(coverage, "Число пользователей вне основного диапазона. Уточните применимость пакета.", "clarification");
+      }
+    } else {
+      addParagraph(coverage, "В стандарте предусмотрена удалённая помощь с рабочими местами, локальной сетью, Wi‑Fi и VPN.");
+    }
+    const individual = office.customTerms || equipment.items.length > 0;
+    addParagraph(coverage, "Покрытие конкретных моделей, смешанный график и гарантированный срок восстановления согласуются отдельно.",
+      individual ? "clarification" : "map-muted");
+
+    const sections = [systems, requirements, coverage];
+    if (comparison) {
+      const costs = section(comparison.example ? "Сравнение затрат · учебный пример" : "Сравнение затрат");
+      const { months, rows, threshold } = comparison;
+      addParagraph(costs, `Прямые затраты за ${months} мес. · ${rows[1][1]} / ${rows[1][2]}`);
+      addParagraph(costs, `Потери от простоя · ${rows[2][1]} / ${rows[2][2]}`);
+      addParagraph(costs, threshold, rows[2].includes("Нет оценки") ? "clarification" : "map-muted");
+      sections.push(costs);
+    }
+    content.replaceChildren(...sections);
+  }
+
+  for (const plan of catalog.packages) mapForm.elements.package.add(new Option(plan.name, plan.id));
+  mapForm.addEventListener("submit", (event) => event.preventDefault());
+  mapForm.addEventListener("input", () => {
+    render();
+    document.querySelector("#equipment-result").replaceChildren();
+  });
+  toggle.addEventListener("click", () => {
+    const expanded = map.toggleAttribute("data-open");
+    toggle.setAttribute("aria-expanded", String(expanded));
+    if (expanded) toggle.scrollIntoView({ block: "start" });
+  });
+
+  return {
+    readConfirmed,
+    updateEquipment(value) {
+      equipment = value;
+      render();
+    },
+    updateComparison(value) {
+      comparison = value;
+      render();
+    },
+    reset() {
+      mapForm.reset();
+      map.querySelector("#map-confirmation").open = false;
+      map.removeAttribute("data-open");
+      toggle.setAttribute("aria-expanded", "false");
+      render();
+    },
+  };
+}
+
+function setupEquipmentRequest(dialog, map) {
   const equipmentForm = dialog.querySelector("#equipment-form");
   const positions = dialog.querySelector("#equipment-positions");
   const addButton = dialog.querySelector("#add-equipment-position");
   const result = dialog.querySelector("#equipment-result");
   const template = document.querySelector("#equipment-position-template");
+  const { equipment: groups } = globalThis.ServicePilotAdvisory.knowledge;
+
+  function readEquipment() {
+    const data = new FormData(equipmentForm);
+    const items = Array.from(positions.children, (position) => {
+      const item = readFields(position);
+      item.group = item.group ? groups[Number(item.group)].name : "";
+      const quantity = Number(item.quantity);
+      item.quantity = Number.isSafeInteger(quantity) && quantity > 0 ? quantity : null;
+      return item;
+    }).filter((item) => Object.values(item).some(Boolean));
+    return {
+      items,
+      location: data.get("location").trim(),
+      supportStatus: data.get("supportStatus").trim(),
+      sla: data.get("sla").trim(),
+      businessProcess: data.get("businessProcess").trim(),
+      businessImpact: data.get("businessImpact").trim(),
+    };
+  }
+
+  function updateRequest() {
+    result.replaceChildren();
+    map?.updateEquipment(readEquipment());
+  }
 
   function updatePositions() {
     Array.from(positions.children).forEach((position, index) => {
@@ -123,16 +333,23 @@ function setupEquipmentRequest(dialog) {
       removeButton.hidden = positions.children.length === 1;
       removeButton.setAttribute("aria-label", `Удалить позицию ${index + 1}`);
     });
-    result.replaceChildren();
+    updateRequest();
   }
 
   function addPosition() {
     const position = template.content.firstElementChild.cloneNode(true);
+    const group = position.elements.group;
+    const prompt = position.querySelector(".position-check");
+    groups.forEach(({ name }, index) => group.add(new Option(name, String(index))));
+    group.addEventListener("input", () => {
+      prompt.hidden = group.value === "";
+      prompt.textContent = prompt.hidden ? "" : groups[Number(group.value)].check;
+    });
     position.querySelector("[data-remove-position]").addEventListener("click", () => {
       const next = position.nextElementSibling || position.previousElementSibling;
       position.remove();
       updatePositions();
-      next.querySelector("input").focus();
+      next.elements.group.focus();
     });
     positions.append(position);
     updatePositions();
@@ -140,43 +357,52 @@ function setupEquipmentRequest(dialog) {
   }
 
   addPosition();
-  addButton.addEventListener("click", () => addPosition().querySelector("input").focus());
-  document.querySelector("#open-equipment-request").addEventListener("click", () => dialog.showModal());
+  addButton.addEventListener("click", () => addPosition().elements.group.focus());
   dialog.querySelector("#close-equipment-request").addEventListener("click", () => dialog.close());
 
   equipmentForm.addEventListener("input", (event) => {
     event.target.setCustomValidity("");
-    result.replaceChildren();
+    updateRequest();
   });
 
   equipmentForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const invalidField = Array.from(equipmentForm.querySelectorAll("[required]")).find((field) =>
-      !field.value.trim() || (field.type === "number" && !Number.isSafeInteger(field.valueAsNumber)));
+    const invalidField = Array.from(equipmentForm.querySelectorAll("[name=quantity]")).find((field) =>
+      field.value && !Number.isSafeInteger(field.valueAsNumber));
     if (invalidField) {
-      invalidField.setCustomValidity(invalidField.type === "number"
-        ? "Укажите целое количество оборудования."
-        : "Заполните это поле.");
+      invalidField.setCustomValidity("Укажите целое количество оборудования.");
       invalidField.reportValidity();
       return;
     }
 
-    const data = new FormData(equipmentForm);
-    const manufacturers = data.getAll("manufacturer");
-    const models = data.getAll("model");
-    const quantities = data.getAll("quantity");
-    const items = manufacturers.map((manufacturer, index) =>
-      `${index + 1}. ${manufacturer.trim()} ${models[index].trim()} — ${Number(quantities[index])} шт.`);
-    const supportStatus = data.get("supportStatus").trim();
+    const data = readEquipment();
+    const office = map?.readConfirmed() || {};
+    if (!data.items.length && !data.businessProcess && !data.businessImpact && !data.sla &&
+        !office.systems && !office.processes && !office.users && !office.supportTerms && !office.customTerms) {
+      const hint = document.createElement("p");
+      hint.className = "clarification";
+      hint.setAttribute("role", "status");
+      hint.textContent = "Укажите хотя бы одну систему или потребность бизнеса, чтобы сформировать заявку.";
+      result.replaceChildren(hint);
+      return;
+    }
+    const items = data.items.map((item, index) => `${index + 1}. ${formatEquipment(item)}`);
+    const processes = [...new Set([office.processes, data.businessProcess].filter(Boolean))].join("; ");
+    const terms = [office.supportTerms, data.sla].filter(Boolean).join("; ");
     const text = [
-      "Заявка на поддержку оборудования",
-      `Город или площадка: ${data.get("location").trim()}`,
-      "Оборудование:",
-      ...items,
-      `Текущая гарантия или контракт: ${supportStatus || "требуется уточнить"}`,
-      `Требуемые условия поддержки (SLA): ${data.get("sla").trim()}`,
+      data.items.length ? "Заявка на поддержку оборудования" : "Заявка на оценку IT-поддержки",
+      `Город или площадка: ${data.location || NEEDS_CLARIFICATION}`,
+      office.systems && `Системы и сервисы: ${office.systems}`,
+      office.users && `Количество пользователей: ${office.users}`,
+      office.plan && `Стандартный пакет для проверки: ${office.plan.name}`,
+      ...(items.length ? ["Оборудование:", ...items] : []),
+      `Бизнес-процессы: ${processes || NEEDS_CLARIFICATION}`,
+      `Последствия сбоя и допустимый простой: ${data.businessImpact || NEEDS_CLARIFICATION}`,
+      `Текущая гарантия или контракт: ${data.supportStatus || NEEDS_CLARIFICATION}`,
+      `Требуемые условия поддержки (SLA): ${terms || NEEDS_CLARIFICATION}`,
+      office.customTerms && "Смешанный график или гарантия восстановления требуют индивидуальной оценки.",
       "Следующий шаг: передать заявку менеджеру для оценки условий и стоимости.",
-    ].join("\n");
+    ].filter(Boolean).join("\n");
     const actions = createCopyActions(text, {
       buttonLabel: "Скопировать заявку",
       fieldLabel: "Подготовленная заявка для менеджера",
@@ -184,9 +410,163 @@ function setupEquipmentRequest(dialog) {
       fallbackMessage: "Заявка выделена. Скопируйте её из поля.",
       showText: true,
     });
+    addDiscussionAction(actions, dialog, `Помоги подобрать поддержку под эту заявку и объясни, какие сведения важнее всего уточнить.\n\n${text}`);
     result.replaceChildren(actions);
     actions.querySelector("button").focus();
   });
+
+  return () => {
+    equipmentForm.reset();
+    positions.replaceChildren();
+    addPosition();
+  };
+}
+
+function setupTco(dialog, map) {
+  const costForm = dialog.querySelector("#tco-form");
+  const optionList = dialog.querySelector("#tco-options");
+  const result = dialog.querySelector("#tco-result");
+  const template = document.querySelector("#tco-option-template");
+  const exampleNotice = dialog.querySelector("#tco-example-notice");
+  const optionNames = ["Текущая схема", "Альтернатива"];
+  const money = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
+  const hours = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+  const readNumber = (field) => field.value === "" ? null : field.valueAsNumber;
+  const formatCost = (value) => value === null ? "Нет оценки" : `${money.format(value)} ₽`;
+  let hasCalculated = false;
+
+  const options = optionNames.map((name) => {
+    const option = template.content.firstElementChild.cloneNode(true);
+    option.querySelector("legend").textContent = name;
+    optionList.append(option);
+    return option;
+  });
+  dialog.querySelector("#close-tco").addEventListener("click", () => dialog.close());
+  costForm.addEventListener("input", (event) => {
+    event.target.setCustomValidity("");
+    if (hasCalculated) renderComparison(false);
+  });
+
+  function reset() {
+    costForm.reset();
+    for (const field of costForm.querySelectorAll("input")) field.setCustomValidity("");
+    exampleNotice.hidden = true;
+    hasCalculated = false;
+    result.replaceChildren();
+    map?.updateComparison(null);
+  }
+
+  dialog.querySelector("#clear-tco").addEventListener("click", reset);
+  dialog.querySelector("#load-tco-example").addEventListener("click", () => {
+    reset();
+    const example = [
+      { contract: 45000, operations: 50000, oneTime: 25000, repairs: 35000, downtimeHours: 40 },
+      { contract: 75000, operations: 45000, oneTime: 35000, repairs: 15000, downtimeHours: 18 },
+    ];
+    costForm.elements.downtimeRate.value = 15000;
+    options.forEach((option, index) => {
+      for (const field of option.elements) field.value = example[index][field.name];
+    });
+    exampleNotice.hidden = false;
+    hasCalculated = true;
+    renderComparison(true);
+  });
+  costForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    hasCalculated = true;
+    renderComparison(true);
+  });
+
+  function renderComparison(focusResult) {
+    const invalid = Array.from(costForm.querySelectorAll("input")).find((field) =>
+      !field.validity.valid ||
+      (field.name !== "downtimeHours" && field.value !== "" && !Number.isSafeInteger(field.valueAsNumber)));
+    if (invalid) {
+      result.replaceChildren();
+      map?.updateComparison(null);
+      if (focusResult) {
+        if (invalid.validity.valid) invalid.setCustomValidity("Укажите целое число в допустимом диапазоне.");
+        invalid.reportValidity();
+      }
+      return;
+    }
+    const months = readNumber(costForm.elements.months);
+    const rate = readNumber(costForm.elements.downtimeRate);
+    const optionData = options.map((option) =>
+      Object.fromEntries(Array.from(option.elements, (field) => [field.name, readNumber(field)])));
+    let comparison;
+    try {
+      comparison = globalThis.ServicePilotAdvisory.compareTco(months, optionData, rate);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      result.textContent = error.message;
+      map?.updateComparison(null);
+      return;
+    }
+    const { estimates, breakEvenHours, higherCost } = comparison;
+    const example = !exampleNotice.hidden;
+
+    const rows = [
+      ["Показатель", ...optionNames],
+      ["Прямые затраты", ...estimates.map(({ direct }) => formatCost(direct))],
+      ["Оценка потерь от простоя", ...estimates.map(({ downtime }) => formatCost(downtime))],
+      ["Итого с учётом простоя", ...estimates.map(({ total }) => formatCost(total))],
+    ];
+    const heading = document.createElement("h3");
+    heading.textContent = `Расчёт за ${months} мес.${example ? " · учебный пример" : ""}`;
+    const table = document.createElement("table");
+    table.className = "tco-results-table";
+    const header = table.createTHead().insertRow();
+    const body = table.createTBody();
+    rows.forEach((values, index) => {
+      const row = index === 0 ? header : body.insertRow();
+      values.forEach((value, column) => {
+        const isHeader = index === 0 || column === 0;
+        const cell = document.createElement(isHeader ? "th" : "td");
+        if (isHeader) cell.scope = index === 0 ? "col" : "row";
+        cell.textContent = value;
+        row.append(cell);
+      });
+    });
+
+    const note = document.createElement("p");
+    note.className = "tco-threshold";
+    if (higherCost === null) {
+      note.textContent = "Прямые затраты равны. Порог для компенсации разницы не нужен.";
+    } else if (rate === null) {
+      note.textContent = "Порог окупаемости требует оценки потерь за час простоя.";
+      note.className = "clarification";
+    } else if (rate === 0) {
+      note.textContent = "При нулевых потерях за час сокращение простоя не компенсирует разницу затрат.";
+    } else {
+      const formatted = breakEvenHours < 0.01 ? "менее 0,01 ч" : `примерно ${hours.format(breakEvenHours)} ч`;
+      note.textContent = `Порог окупаемости · вариант «${optionNames[higherCost]}» должен сократить простой за этот период на ${formatted}, чтобы покрыть разницу прямых затрат.`;
+    }
+    const breakdown = rows.slice(1).map(([label, current, alternative]) =>
+      `${label}: текущая схема — ${current}, альтернатива — ${alternative}.`);
+    const assumptions = optionData.map(({ contract, operations, oneTime, repairs, downtimeHours }, index) => {
+      const downtime = downtimeHours === null ? "нет оценки" : `${hours.format(downtimeHours)} ч`;
+      return `${optionNames[index]}: договоры ${formatCost(contract)}/мес., эксплуатация ${formatCost(operations)}/мес., разовые закупки и внедрение ${formatCost(oneTime)}, ремонт и выезды вне договора ${formatCost(repairs)}, простой за период — ${downtime}.`;
+    });
+    const downtimeRate = rate === null ? "Потери от простоя за час: нет оценки." : `Потери от простоя за час: ${formatCost(rate)}.`;
+    const text = [
+      heading.textContent,
+      example && "Все цифры условные, даже если они отредактированы.",
+      ...assumptions, downtimeRate, ...breakdown, note.textContent,
+    ].filter(Boolean).join("\n");
+    const actions = createCopyActions(text, {
+      buttonLabel: "Скопировать расчёт",
+      fieldLabel: "Расчёт TCO для ручного копирования",
+      successMessage: "Расчёт скопирован.",
+      fallbackMessage: "Расчёт выделен. Скопируйте его из поля.",
+    });
+    addDiscussionAction(actions, dialog, `Сравни эти варианты поддержки с учётом требований в текущем диалоге. Объясни, какие расходы и допущения влияют на вывод.\n\n${text}`);
+    result.replaceChildren(heading, table, note, actions);
+    map?.updateComparison({ months, rows, example, threshold: note.textContent });
+    if (focusResult) actions.querySelector("button").focus();
+  }
+
+  return reset;
 }
 
 function createStatusMessage(text) {
@@ -335,6 +715,7 @@ form.addEventListener("submit", async (event) => {
   if (!text) return;
 
   input.value = "";
+  if (draftStatus) draftStatus.textContent = "";
   resizeInput();
   await sendMessage(text);
 });
@@ -342,12 +723,23 @@ form.addEventListener("submit", async (event) => {
 input.addEventListener("input", resizeInput);
 newConversationButton.addEventListener("click", startNewConversation);
 input.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     form.requestSubmit();
   }
 });
 
+const mapElement = document.querySelector("#support-map");
+const supportMap = mapElement && setupSupportMap(mapElement);
 const equipmentDialog = document.querySelector("#equipment-request");
-if (equipmentDialog) setupEquipmentRequest(equipmentDialog);
-input.focus();
+const resetEquipment = equipmentDialog && setupEquipmentRequest(equipmentDialog, supportMap);
+const tcoDialog = document.querySelector("#tco-dialog");
+const resetTco = tcoDialog && setupTco(tcoDialog, supportMap);
+if (mapElement) {
+  for (const button of document.querySelectorAll("[data-open-dialog]")) {
+    button.addEventListener("click", () => document.getElementById(button.dataset.openDialog).showModal());
+  }
+  document.querySelector("#draft-office-question").addEventListener("click", () => {
+    prepareDraft("Помогите подобрать пакет IT-поддержки для нашего офиса. Какие данные нужны для сравнения?", draftStatus);
+  });
+}

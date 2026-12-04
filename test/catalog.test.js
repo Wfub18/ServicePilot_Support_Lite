@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const vm = require("node:vm");
 const { catalog, buildSystemPrompt, getConsultationSummary } = require("../consultation");
+const { knowledge, calculateTco, compareTco } = require("../public/advisory");
 const { SYSTEM_PROMPT, requestOpenAI, createChatHandler, createServer } = require("../server");
 const scenarios = require("./fixtures/consultation-scenarios.json");
 
@@ -93,7 +94,7 @@ test("incomplete scenario reaches the provider with separate-user clarification 
     assert.deepEqual(body.input, history);
     assert.ok(body.instructions.includes(JSON.stringify(catalog, null, 2)));
     assert.match(body.instructions, /не сообщает число пользователей/);
-    assert.match(body.instructions, /Пока не получены ответы, не выбирай пакет/);
+    assert.match(body.instructions, /Пока не получены ответы на важные для выбора вопросы, не выбирай пакет/);
     assert.match(body.instructions, /ТОЛЬКО к мониторингу/);
     return new Response(JSON.stringify({ status: "completed", output: [
       { type: "message", content: [{ type: "output_text", text: "Сколько пользователей?" }] },
@@ -111,8 +112,55 @@ test("nonstandard SLA and mixed schedule require individual assessment and an ho
   assert.match(SYSTEM_PROMPT, /Никогда не говори, что отправил данные/);
   assert.match(catalog.common.individual, /Точный отсчёт реакции вне часов поддержки/);
   assert.match(SYSTEM_PROMPT, /Проверяй часы и дни поддержки отдельно/);
-  assert.match(SYSTEM_PROMPT, /уточни месячный лимит/);
+  assert.match(SYSTEM_PROMPT, /Учитывай только явно указанный предел бюджета/);
   assert.match(SYSTEM_PROMPT, /сравни подходящий пакет/);
+});
+
+test("the consultation distinguishes ambiguous client wording from confirmed requirements and does not repeat summaries", () => {
+  assert.match(SYSTEM_PROMPT, /Начни с ответа на последний вопрос клиента/);
+  assert.match(SYSTEM_PROMPT, /главное, чтобы восстановили» описывает желаемый результат/);
+  assert.match(SYSTEM_PROMPT, /не записывай предполагаемые модели и количество как факт/);
+  assert.match(SYSTEM_PROMPT, /не повод требовать месячный лимит/);
+  assert.match(SYSTEM_PROMPT, /Если клиент спрашивает цену такого набора, скажи прямо, что она рассчитывается индивидуально/);
+  assert.match(SYSTEM_PROMPT, /Если такой блок уже есть в истории, повтори его только по явной просьбе/);
+  assert.match(SYSTEM_PROMPT, /Сам вопрос о цене или назначении резюме такой просьбой не является/);
+});
+
+test("the advisory guide reaches the model and keeps recommendations grounded in business impact", () => {
+  assert.ok(SYSTEM_PROMPT.includes(JSON.stringify(knowledge)));
+  assert.match(SYSTEM_PROMPT, /начни с бизнес-процесса и последствий сбоя/);
+  assert.match(SYSTEM_PROMPT, /потерю данных по времени; RTO — целевое время восстановления сервиса/);
+  assert.match(SYSTEM_PROMPT, /не подтверждает покрытие конкретной модели, OEM-статус/);
+  assert.match(SYSTEM_PROMPT, /один период, одинаковый состав систем и одинаковый учёт НДС/);
+  assert.match(SYSTEM_PROMPT, /Не придумывай стоимость часа простоя/);
+});
+
+test("TCO counts recurring and one-time outlays, distinguishing an unknown estimate from zero", () => {
+  const option = { contract: 60000, operations: 20000, oneTime: 0, repairs: 150000, downtimeHours: 8 };
+  assert.deepEqual(calculateTco(12, option, 40000), { direct: 1110000, downtime: 320000, total: 1430000 });
+  assert.deepEqual(calculateTco(12, option), { direct: 1110000, downtime: null, total: null });
+  assert.deepEqual(calculateTco(12, { ...option, downtimeHours: null }, 40000),
+    { direct: 1110000, downtime: null, total: null });
+  assert.deepEqual(calculateTco(12, { ...option, downtimeHours: 0 }, 40000),
+    { direct: 1110000, downtime: 0, total: 1110000 });
+  assert.throws(() => calculateTco(12, { ...option, contract: Number.MAX_SAFE_INTEGER }, 40000), RangeError);
+});
+
+test("the TCO threshold compares direct costs even when downtime duration is unknown", () => {
+  const current = { contract: 45000, operations: 50000, oneTime: 25000, repairs: 35000, downtimeHours: 40 };
+  const alternative = { contract: 75000, operations: 45000, oneTime: 35000, repairs: 15000, downtimeHours: null };
+  assert.deepEqual(compareTco(12, [current, alternative], 15000), {
+    estimates: [
+      { direct: 1200000, downtime: 600000, total: 1800000 },
+      { direct: 1490000, downtime: null, total: null },
+    ],
+    higherCost: 1,
+    breakEvenHours: 290000 / 15000,
+  });
+  assert.equal(compareTco(12, [alternative, current], 15000).higherCost, 0);
+  assert.equal(compareTco(12, [current, alternative]).breakEvenHours, null);
+  assert.equal(compareTco(12, [current, alternative], 0).breakEvenHours, null);
+  assert.equal(compareTco(12, [current, current], 15000).higherCost, null);
 });
 
 test("only complete consultation summaries are eligible for copying", () => {
