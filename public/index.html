@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="AI-администратор компании ServicePilot Support"
+      content="Сервисное предложение по вашей IT-инфраструктуре с покрытием, SLA и расчётом стоимости простоя"
     />
     <title>ServicePilot Support</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/proposal.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -22,76 +23,437 @@
               <circle cx="19" cy="16" r="1.5" />
             </svg>
           </div>
-          <div>
-            <h1>ServicePilot Support</h1>
-            <div class="status-line">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>AI-администратор</span>
-            </div>
-          </div>
+          <span class="brand-name">ServicePilot<span class="brand-support"> Support</span></span>
         </div>
         <div class="topbar-actions">
+          <a class="catalog-link" href="#proposal">Предложение</a>
+          <a class="catalog-link" href="#chat-heading">AI-консультация</a>
+          <a class="catalog-link" href="#catalog-heading">Каталог</a>
           <button id="new-conversation-button" class="new-conversation-button" type="button">Новый диалог</button>
-          <div class="availability" aria-label="Критические обращения P1 принимаются круглосуточно">
-            <span>Поддержка P1</span>
-            <strong>24/7</strong>
-          </div>
         </div>
       </header>
 
-      <main class="chat-card" aria-label="Чат с AI-администратором">
-        <section
-          id="messages"
-          class="messages"
-          aria-live="polite"
-          aria-relevant="additions"
-        >
-          <article class="message assistant-message">
-            <div class="avatar" aria-hidden="true">SP</div>
-            <div class="message-content">
-              <span class="message-author">AI-администратор</span>
-              <div class="bubble">Здравствуйте! Я AI-администратор ServicePilot Support. Расскажу об услугах, стоимости и времени работы компании. Чем могу помочь?</div>
+      <main>
+        <section class="proposal-hero" aria-labelledby="main-heading">
+          <div class="proposal-hero-copy">
+            <h1 id="main-heading">Сервисное предложение<br /> для вашей IT-инфраструктуры</h1>
+            <p>Проверьте, где отказ оборудования остановит бизнес, сравните условия поддержки и рассчитайте, сколько стоит сократить простой.</p>
+            <div class="proposal-hero-actions">
+              <a class="proposal-primary" href="#proposal">Открыть конструктор</a>
+              <button class="proposal-example equipment-button" type="button" data-load-example>Разобрать пример</button>
             </div>
-          </article>
-        </section>
-
-        <section class="quick-facts" aria-label="Краткая информация">
-          <div class="fact">
-            <span class="fact-label">Удалённая поддержка</span>
-            <strong>3 000 ₽</strong>
+            <p class="proposal-hero-hint">В примере уже заполнены серверы, СХД, требования и затраты. Все данные условные.</p>
           </div>
-          <div class="fact">
-            <span class="fact-label">Выезд инженера</span>
-            <strong>5 000 ₽</strong>
-          </div>
-          <div class="fact">
-            <span class="fact-label">Стандартные часы работы</span>
-            <strong>Пн–Пт, 09:00–18:00</strong>
+          <div class="proposal-hero-aside">
+            <span>На выходе</span>
+            <dl>
+              <dt>Что покрыть</dt><dd>Системы, важные для работы бизнеса</dd>
+              <dt>Что проверить</dt><dd>Разрывы в SLA и вопросы к исполнителю</dd>
+              <dt>Что выгоднее</dt><dd>Сравнение затрат и порог окупаемости</dd>
+            </dl>
           </div>
         </section>
 
-        <form id="chat-form" class="composer">
-          <label class="sr-only" for="message-input">Введите сообщение</label>
-          <textarea
-            id="message-input"
-            name="message"
-            rows="1"
-            maxlength="4000"
-            placeholder="Напишите ваш вопрос…"
-            autocomplete="off"
-            required
-          ></textarea>
-          <button id="send-button" type="submit" aria-label="Отправить сообщение">
-            <span>Отправить</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m5 12 14-7-4.5 14-3-5.5L5 12Zm6.5 1.5L19 5" />
-            </svg>
+        <section id="proposal" class="proposal" aria-label="Конструктор сервисного предложения">
+          <form id="proposal-form">
+            <nav class="proposal-nav" aria-label="Этапы подготовки предложения">
+              <ol>
+                <li><button type="button" data-step="0" aria-current="step"><b>1</b><span>Инфраструктура</span><small>Системы и процессы</small></button></li>
+                <li><button type="button" data-step="1"><b>2</b><span>Условия поддержки</span><small>Покрытие и SLA</small></button></li>
+                <li><button type="button" data-step="2"><b>3</b><span>Экономика</span><small>Затраты и простой</small></button></li>
+                <li><button type="button" data-step="3"><b>4</b><span>Предложение</span><small>Вывод и документ</small></button></li>
+              </ol>
+            </nav>
+            <div class="proposal-grid">
+              <div class="proposal-workarea">
+                <section data-panel="0" aria-labelledby="proposal-infra-heading">
+                  <header class="proposal-panel-header">
+                    <p class="proposal-step-number">Шаг 1 из 4</p>
+                    <h2 tabindex="-1" id="proposal-infra-heading">Опишите инфраструктуру</h2>
+                    <p>Начните с системы, чей отказ влияет на работу. Свяжите её с конкретным бизнес-процессом.</p>
+                  </header>
+                  <label class="proposal-field">Заказчик или проект <small>Появится в заголовке документа. Можно использовать условное имя.</small>
+                    <input name="customer" maxlength="160" placeholder="Например, распределительный центр" autocomplete="off" />
+                  </label>
+                  <div id="proposal-assets" class="proposal-stack"></div>
+                  <div class="proposal-inline-action">
+                    <button class="equipment-button" type="button" id="proposal-add-asset" aria-describedby="proposal-add-hint">Добавить систему</button>
+                    <small id="proposal-add-hint">Объединяйте однотипные единицы на одной площадке. Разные условия поддержки удобнее указать отдельными позициями.</small>
+                  </div>
+                </section>
+
+                <section data-panel="1" aria-labelledby="proposal-terms-heading" hidden>
+                  <header class="proposal-panel-header">
+                    <p class="proposal-step-number">Шаг 2 из 4</p>
+                    <h2 tabindex="-1" id="proposal-terms-heading">Сверьте условия поддержки</h2>
+                    <p>Сравните текущую схему с целевой. Отмечайте соответствие по договору, письму или оценке, явно указанной в источниках.</p>
+                  </header>
+                  <div class="proposal-fields" id="proposal-sources"></div>
+                  <h3>Покрытие по системам</h3>
+                  <p class="proposal-help">Укажите, покрывает ли каждый вариант нужные работы для этой позиции. Конструктор подскажет, что проверить по типу оборудования.</p>
+                  <div id="proposal-asset-coverage" class="proposal-stack"></div>
+                  <p id="proposal-no-coverage" class="proposal-help">Добавьте системы на первом шаге, чтобы оценить их покрытие.</p>
+                  <h3>Обязательные требования к критичному контуру</h3>
+                  <p class="proposal-help">Заполните важные условия. Для смешанного графика укажите нужные режимы в примечании. Реакция, приезд инженера и восстановление проверяются отдельно.</p>
+                  <div id="proposal-requirements" class="proposal-stack"></div>
+                  <label class="proposal-field">Примечание к покрытию <small>Например, для рабочих мест нужны будни, а для отгрузки 24/7. Укажите известные исключения и зависимость от запчастей.</small>
+                    <textarea name="scopeNote" maxlength="1200" rows="3"></textarea>
+                  </label>
+                </section>
+
+                <section data-panel="2" aria-labelledby="proposal-cost-heading" hidden>
+                  <header class="proposal-panel-header">
+                    <p class="proposal-step-number">Шаг 3 из 4</p>
+                    <h2 tabindex="-1" id="proposal-cost-heading">Оцените затраты и стоимость простоя</h2>
+                    <p>Сравнивайте оба варианта для одних и тех же систем и одного периода. Указывайте расходы в рублях на одинаковой основе по НДС.</p>
+                  </header>
+                  <div class="proposal-fields">
+                    <label class="proposal-field">Период, месяцев
+                      <input name="months" type="number" value="12" min="1" max="120" step="1" required />
+                    </label>
+                    <label class="proposal-field">Потери за час простоя, ₽
+                      <input name="downtimeRate" type="number" min="0" step="1" inputmode="numeric" />
+                    </label>
+                    <label class="proposal-field proposal-field-wide">Какой процесс оцениваем
+                      <small>Укажите процесс с наибольшим влиянием на бизнес или общий перерыв в работе нескольких процессов. Совпадающие потери учитывайте один раз.</small>
+                      <input name="downtimeScope" maxlength="200" placeholder="Например, отгрузка заказов" />
+                    </label>
+                    <label class="proposal-field proposal-field-wide">Основание стоимости часа
+                      <small>Можно сложить невосстановимую маржу и дополнительные расходы за час. Исключите повторно учтённые затраты и продажи, которые можно наверстать.</small>
+                      <input name="rateSource" maxlength="400" placeholder="Например, маржа по потерянным заказам и срочные перевозки" />
+                    </label>
+                  </div>
+                  <div id="proposal-cost-options" class="proposal-fields proposal-cost-options"></div>
+                  <label class="proposal-check">
+                    <input name="likeForLike" type="checkbox" />
+                    <span>Оба варианта охватывают один набор систем, период и основу по НДС. Различия в уровне поддержки показаны в матрице.</span>
+                  </label>
+                  <p class="proposal-help">Оставьте неизвестные суммы пустыми. Введите 0 только для расходов или простоев, которых действительно нет.</p>
+                </section>
+
+                <section data-panel="3" aria-labelledby="proposal-output-heading" hidden>
+                  <header class="proposal-panel-header">
+                    <p class="proposal-step-number">Шаг 4 из 4</p>
+                    <h2 tabindex="-1" id="proposal-output-heading">Проверьте предложение</h2>
+                    <p>Сначала вывод для заказчика, затем условия и цифры, на которых он основан.</p>
+                  </header>
+                  <div id="proposal-summary" class="proposal-report"></div>
+                  <div id="proposal-export" class="proposal-export" hidden>
+                    <button class="proposal-primary" type="button" id="proposal-print" aria-describedby="proposal-print-hint">Сохранить в PDF</button>
+                    <div id="proposal-copy"></div>
+                    <button class="equipment-button" type="button" id="proposal-discuss" aria-describedby="proposal-discuss-hint">Обсудить с AI</button>
+                    <p class="proposal-help" id="proposal-discuss-hint">Подготовит черновик вопроса о покрытии и рисках. Проверьте текст перед отправкой.</p>
+                    <p id="proposal-discuss-status" role="status" hidden></p>
+                    <p class="proposal-help" id="proposal-print-hint">В окне печати браузера выберите «Сохранить как PDF». Текст можно вставить в письмо или документ.</p>
+                  </div>
+                  <div id="proposal-report" class="proposal-report"></div>
+                </section>
+                <div class="proposal-controls">
+                  <button class="equipment-button" id="proposal-back" type="button" hidden>Назад</button>
+                  <button class="proposal-primary" id="proposal-next" type="button" aria-describedby="proposal-next-hint">К условиям поддержки</button>
+                  <small id="proposal-next-hint">Дальше вы отметите, что должен покрывать каждый вариант.</small>
+                </div>
+              </div>
+
+              <aside class="proposal-sidebar" aria-labelledby="proposal-sidebar-heading">
+                <div class="proposal-sidebar-card">
+                  <h3 id="proposal-sidebar-heading">Ваше предложение</h3>
+                  <p id="proposal-mode">Свой сценарий</p>
+                  <dl id="proposal-overview" class="proposal-overview">
+                    <div><dt>Системы</dt><dd>0</dd></div>
+                    <div><dt>Останавливают процесс</dt><dd>0</dd></div>
+                    <div><dt>Условия SLA</dt><dd>0</dd></div>
+                  </dl>
+                  <p id="proposal-tip" class="proposal-sidebar-tip">Для первого прохода достаточно указать одну систему и процесс, который от неё зависит.</p>
+                  <button type="button" class="equipment-button" id="proposal-reset" aria-describedby="proposal-storage-note">Очистить черновик</button>
+                  <small id="proposal-storage-note">Черновик хранится до обновления страницы. Для передачи используйте PDF или текст на последнем шаге.</small>
+                </div>
+                <a class="catalog-link" href="#chat-heading">Задать вопрос AI-консультанту</a>
+              </aside>
+            </div>
+          </form>
+        </section>
+
+        <section class="intro proposal-secondary-intro" aria-labelledby="consultation-tools-heading">
+          <h2 id="consultation-tools-heading">Консультация и быстрые расчёты</h2>
+          <p>Обсудите задачу с AI, подготовьте короткую заявку или сравните расходы отдельно.</p>
+          <div class="starting-points">
+            <button id="draft-office-question" class="start-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+              <span>Подобрать пакет для офиса</span>
+            </button>
+            <button id="open-equipment-request" class="start-button" type="button" data-open-dialog="equipment-request">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6m-6 9h6"/></svg>
+              <span>Разобрать серверы и СХД</span>
+            </button>
+            <button id="open-tco" class="start-button" type="button" data-open-dialog="tco-dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg>
+              <span>Сравнить два варианта поддержки</span>
+            </button>
+          </div>
+        </section>
+
+        <div class="consultation-workspace">
+          <section class="chat-card" aria-labelledby="chat-heading">
+            <div class="chat-header">
+              <h2 id="chat-heading">Консультация с AI</h2>
+            </div>
+            <section
+              id="messages"
+              class="messages"
+              aria-live="polite"
+              aria-relevant="additions"
+            >
+              <article class="message assistant-message">
+                <div class="avatar" aria-hidden="true">SP</div>
+                <div class="message-content">
+                  <span class="message-author">AI-консультант</span>
+                  <div class="bubble">Что нужно поддерживать и какие процессы остановятся, если эти системы выйдут из строя?</div>
+                </div>
+              </article>
+            </section>
+
+
+            <form id="chat-form" class="composer">
+              <label class="sr-only" for="message-input">Введите сообщение</label>
+              <textarea
+                id="message-input"
+                name="message"
+                rows="1"
+                maxlength="4000"
+                placeholder="Опишите вашу IT-задачу…"
+                autocomplete="off"
+                required
+              ></textarea>
+              <button id="send-button" type="submit" aria-label="Отправить сообщение">
+                <span>Отправить</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m5 12 14-7-4.5 14-3-5.5L5 12Zm6.5 1.5L19 5" />
+                </svg>
+              </button>
+            </form>
+            <p class="composer-hint" id="draft-status" role="status"></p>
+          </section>
+          <button id="toggle-support-map" class="equipment-button map-toggle" type="button" aria-expanded="false" aria-controls="support-map">
+            Итоги консультации
           </button>
-        </form>
-        <p class="composer-hint">Enter — отправить · Shift + Enter — новая строка</p>
+          <aside class="support-map" id="support-map" aria-labelledby="support-map-heading">
+            <header class="map-header">
+              <h2 id="support-map-heading">Карта поддержки</h2>
+              <p>Данные из форм и расчёта</p>
+            </header>
+            <div id="map-content" class="map-content"></div>
+            <details id="map-confirmation" class="map-confirmation">
+              <summary>Уточнить требования</summary>
+              <form id="map-form" class="map-form">
+                <label>Системы и сервисы
+                  <input name="systems" maxlength="160" placeholder="Например, рабочие места, VPN" />
+                </label>
+                <label>Зависимые бизнес-процессы
+                  <input name="processes" maxlength="200" placeholder="Например, приём заказов" />
+                </label>
+                <label>Пользователи
+                  <input name="users" type="number" min="1" step="1" inputmode="numeric" />
+                </label>
+                <label>Нужный график и время реакции
+                  <input name="supportTerms" maxlength="200" placeholder="Например, будни 08:00–20:00, P1 30 минут" />
+                </label>
+                <label>Стандартный пакет для проверки
+                  <select name="package"><option value="">Не выбран</option></select>
+                </label>
+                <label class="map-checkbox">
+                  <input type="checkbox" name="customTerms" />
+                  Нужен смешанный график или гарантия восстановления
+                </label>
+              </form>
+            </details>
+            <div class="map-actions">
+              <button class="equipment-button" type="button" data-open-dialog="tco-dialog">Сравнить затраты</button>
+              <button class="equipment-button" type="button" data-open-dialog="equipment-request">Подготовить заявку</button>
+            </div>
+          </aside>
+        </div>
+        <section class="catalog" aria-labelledby="catalog-heading">
+          <h2 id="catalog-heading">Учебный каталог поддержки</h2>
+          <p id="catalog-notice">Учебный каталог. Все условия и цены вымышлены.</p>
+          <div id="catalog-packages" class="catalog-packages"></div>
+          <details class="catalog-terms">
+            <summary>Общие условия и границы SLA</summary>
+            <div id="catalog-common"></div>
+          </details>
+          <details class="catalog-terms">
+            <summary>Оборудование и дополнительные услуги</summary>
+            <div id="advisory-guide"></div>
+          </details>
+          <a class="catalog-link" href="#message-input">Вернуться к консультации</a>
+        </section>
       </main>
     </div>
 
+    <template id="proposal-asset-template">
+      <fieldset class="proposal-subcard">
+        <legend></legend>
+        <div class="proposal-fields">
+          <label class="proposal-field proposal-field-wide">Тип системы
+            <select name="family"><option value="">Выберите тип</option></select>
+            <small data-family-hint>Выберите группу, чтобы увидеть вопросы по этому оборудованию.</small>
+          </label>
+          <label class="proposal-field">Производитель
+            <input name="vendor" maxlength="100" />
+          </label>
+          <label class="proposal-field">Модель или название сервиса
+            <input name="model" maxlength="160" />
+          </label>
+          <label class="proposal-field">Количество
+            <input name="quantity" type="number" min="1" max="1000000" step="1" inputmode="numeric" />
+          </label>
+          <label class="proposal-field">Площадка
+            <input name="location" maxlength="160" placeholder="Город и площадка" />
+          </label>
+          <label class="proposal-field">Зависимый процесс
+            <input name="process" maxlength="200" placeholder="Например, отгрузка заказов" />
+          </label>
+          <label class="proposal-field">Влияние отказа
+            <select name="severity">
+              <option value="unknown">Нужно выяснить</option>
+              <option value="stop">Останавливает процесс</option>
+              <option value="degraded">Затрудняет работу</option>
+            </select>
+          </label>
+          <label class="proposal-field proposal-field-wide">Последствия отказа и доступный обход
+            <small>Укажите, что именно остановится, чем можно временно заменить систему и на какой срок.</small>
+            <textarea name="impact" maxlength="600" rows="2"></textarea>
+          </label>
+          <label class="proposal-field">Резерв или обход
+            <select name="fallback">
+              <option value="unknown">Неизвестно</option>
+              <option value="tested">Проверен</option>
+              <option value="untested">Есть, требуется проверка</option>
+              <option value="none">Отсутствует</option>
+            </select>
+          </label>
+          <label class="proposal-field">Гарантия или контракт
+            <select name="contract">
+              <option value="unknown">Неизвестно</option>
+              <option value="active">Действует</option>
+              <option value="ending">Скоро заканчивается</option>
+              <option value="expired">Закончился</option>
+            </select>
+          </label>
+        </div>
+        <button type="button" class="equipment-button" data-remove-asset>Удалить систему</button>
+      </fieldset>
+    </template>
+
+    <dialog id="equipment-request" class="equipment-dialog" aria-labelledby="equipment-heading">
+      <header class="equipment-header">
+        <h2 id="equipment-heading">Заявка на поддержку оборудования</h2>
+        <button id="close-equipment-request" class="equipment-button" type="button">Закрыть</button>
+      </header>
+      <p class="dialog-note">Укажите серверы, СХД или другие системы. Если модель, количество или SLA ещё неизвестны, их можно уточнить после подготовки заявки.</p>
+      <form id="equipment-form">
+        <div id="equipment-positions" class="equipment-positions"></div>
+        <button id="add-equipment-position" class="equipment-button" type="button">Добавить позицию</button>
+        <div class="equipment-requirements">
+          <label>Город или площадка
+            <input name="location" maxlength="160" placeholder="Например, Москва, основной ЦОД" />
+          </label>
+          <label>Текущая гарантия или контракт (если известно)
+            <input name="supportStatus" maxlength="160" placeholder="Например, гарантия заканчивается в марте" />
+          </label>
+          <label>Требуемые условия поддержки (SLA)
+            <textarea name="sla" rows="3" maxlength="1000" placeholder="Например, поддержка 24/7, реакция P1 до 30 минут. Укажите срок выезда или восстановления, если важен."></textarea>
+          </label>
+          <fieldset class="equipment-position equipment-business">
+            <legend>Влияние на бизнес</legend>
+            <label>Какие процессы зависят от оборудования
+              <input name="businessProcess" maxlength="200" placeholder="Например, обработка заказов и отгрузка" />
+            </label>
+            <label>Что произойдёт при сбое, какой простой допустим
+              <textarea name="businessImpact" rows="3" maxlength="1000" placeholder="Например, отгрузка остановится. Ручной обход возможен на два часа."></textarea>
+            </label>
+          </fieldset>
+        </div>
+        <button class="equipment-button equipment-submit" type="submit">Сформировать заявку</button>
+      </form>
+      <div id="equipment-result"></div>
+    </dialog>
+
+    <template id="equipment-position-template">
+      <fieldset class="equipment-position">
+        <legend></legend>
+        <label>Группа оборудования или сервисов
+          <select name="group"><option value="">Выберите группу</option></select>
+        </label>
+        <p class="dialog-note position-check" hidden></p>
+        <div class="equipment-fields">
+          <label>Производитель
+            <input name="manufacturer" maxlength="100" />
+          </label>
+          <label>Модель
+            <input name="model" maxlength="160" />
+          </label>
+          <label>Количество
+            <input name="quantity" type="number" min="1" step="1" inputmode="numeric" />
+          </label>
+        </div>
+        <button class="equipment-button" type="button" data-remove-position>Удалить позицию</button>
+      </fieldset>
+    </template>
+
+    <dialog id="tco-dialog" class="equipment-dialog tco-dialog" aria-labelledby="tco-heading">
+      <header class="equipment-header">
+        <h2 id="tco-heading">Сравнение затрат на поддержку</h2>
+        <button id="close-tco" class="equipment-button" type="button">Закрыть</button>
+      </header>
+      <p class="tco-note">Сравните одинаковый объём поддержки за один период. Укажите все суммы с одинаковым учётом НДС, а запчасти и выезды включите в расчёт один раз.</p>
+      <div class="tco-tools">
+        <button id="load-tco-example" class="equipment-button" type="button">Загрузить учебный пример</button>
+        <button id="clear-tco" class="equipment-button" type="button">Очистить расчёт</button>
+        <p id="tco-example-notice" class="clarification" hidden>Учебный пример. Все цифры условные, даже если вы их отредактировали.</p>
+      </div>
+      <form id="tco-form">
+        <div class="tco-options">
+          <label>Период, месяцев
+            <input name="months" type="number" required min="1" step="1" inputmode="numeric" value="12" />
+          </label>
+          <label>Оценка потерь от простоя, ₽/ч (если известна)
+            <input name="downtimeRate" type="number" min="0" step="1" inputmode="numeric" />
+          </label>
+        </div>
+        <div id="tco-options" class="tco-options"></div>
+        <p class="tco-note">Введите 0 для расходов, которых нет. Если потери от простоя неизвестны, оставьте их поля пустыми. Расчёт покажет прямые затраты и отдельно отметит недостающую оценку.</p>
+        <button class="equipment-button equipment-submit" type="submit">Рассчитать TCO</button>
+      </form>
+      <div id="tco-result" aria-live="polite"></div>
+    </dialog>
+
+    <template id="tco-option-template">
+      <fieldset class="equipment-position tco-option">
+        <legend></legend>
+        <label>Договоры поддержки и подписки, ₽/мес.
+          <input name="contract" type="number" required min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>Внутренняя команда и эксплуатация, ₽/мес.
+          <input name="operations" type="number" required min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>Разовые закупки, внедрение и миграция, ₽ за период
+          <input name="oneTime" type="number" required min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>Ремонт, детали и выезды вне договора, ₽ за период
+          <input name="repairs" type="number" required min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>Ожидаемый простой, часов за период (если известен)
+          <input name="downtimeHours" type="number" min="0" step="any" inputmode="decimal" />
+        </label>
+      </fieldset>
+    </template>
+
+    <script src="/catalog.js" defer></script>
+    <script src="/advisory.js" defer></script>
+    <script src="/catalog-view.js" defer></script>
     <script src="/app.js" defer></script>
+    <script src="/proposal-model.js" defer></script>
+    <script src="/proposal.js" defer></script>
   </body>
 </html>

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const catalog = require("../public/catalog");
 
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
@@ -67,6 +68,7 @@ class Element {
   }
   scrollTo(options) { this.scrolls.push(options); }
   focus() { this.focusCount++; }
+  select() { this.selected = true; }
 }
 
 function deferred() {
@@ -77,7 +79,7 @@ function deferred() {
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const reply = (text = "Ответ") => new Response(JSON.stringify({ type: "reply", reply: text }) + "\n");
 
-function setup() {
+function setup(writeText = async () => {}) {
   const elements = Object.fromEntries(["chat-form", "message-input", "send-button", "messages",
     "new-conversation-button"].map((id) => [`#${id}`, new Element()]));
   const messages = elements["#messages"];
@@ -92,6 +94,7 @@ function setup() {
   const logs = [];
   const context = vm.createContext({
     document: { querySelector: (selector) => elements[selector], createElement: (tag) => new Element(tag) },
+    navigator: { clipboard: { writeText } },
     AbortController, TextDecoder,
     console: { error: (...args) => logs.push(args) },
     // Intentionally ignores abort: stale results must be harmless even then.
@@ -112,6 +115,51 @@ function setup() {
     history: () => JSON.parse(vm.runInContext("JSON.stringify(conversation)", context)),
   };
 }
+
+test("copies only the consultation summary and reset removes its controls", async () => {
+  const copied = [];
+  const app = setup(async (text) => copied.push(text));
+  const business = catalog.packages.find(({ id }) => id === "business");
+  const summary = [
+    "Резюме для менеджера",
+    "Требования клиента: 80 пользователей, выезды и мониторинг не нужны.",
+    `Решение: BUSINESS — ${business.price}. ${business.visits} ${business.monitoring}`,
+    "Открытые вопросы: Нет.",
+  ].join("\n");
+  const pending = app.submit("Подберите пакет");
+  const formattedSummary = summary.split("\n").map((line) => `  **${line}** `).join("\r\n");
+  app.calls[0].resolve(new Response(JSON.stringify({ type: "reply", reply: `Объяснение\n\n${formattedSummary}`, summary }) + "\n"));
+  await pending;
+  assert.match(app.messages.textContent, /Объяснение/);
+  assert.doesNotMatch(app.messages.textContent, /Резюме для менеджера/);
+  const actions = app.messages.children.at(-1).children.at(-1).children.at(-1);
+  const [copy, status, manual] = actions.children;
+  assert.equal(copy.type, "button");
+  assert.equal(manual.hidden, true);
+  await copy.emit("click");
+  assert.deepEqual(copied, [summary]);
+  assert.equal(status.textContent, "Резюме скопировано.");
+  assert.equal(manual.hidden, true);
+  app.reset();
+  assert.equal(app.messages.children.length, 1);
+  assert.deepEqual(app.history(), []);
+});
+
+test("clipboard failure selects the unchanged summary in a read-only field", async () => {
+  const app = setup(async () => { throw new Error("Clipboard blocked"); });
+  const summary = "Резюме для менеджера\nТребования клиента: SLA.\nРешение: индивидуальная оценка.\nОткрытые вопросы: перечень систем.";
+  const pending = app.submit("Нужен нестандартный SLA");
+  app.calls[0].resolve(new Response(JSON.stringify({ type: "reply", reply: summary, summary }) + "\n"));
+  await pending;
+  const [copy, status, manual] = app.messages.children.at(-1).children.at(-1).children.at(-1).children;
+  await copy.emit("click");
+  assert.equal(manual.hidden, false);
+  assert.equal(manual.readOnly, true);
+  assert.equal(manual.focusCount, 1);
+  assert.equal(manual.selected, true);
+  assert.equal(manual.value, summary);
+  assert.match(status.textContent, /выделено/);
+});
 
 function assertReady(app) {
   assert.equal(app.input.disabled, false);
