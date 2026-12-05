@@ -14,5 +14,8 @@
 !/public/advisory.js
 !/public/catalog.js
 !/public/catalog-view.js
+!/public/proposal-model.js
+!/public/proposal.js
+!/public/proposal.css
 !/public/styles.css
 !/public/favicon.svg

@@ -317,6 +317,6 @@ test("deployment configuration exposes only frontend assets", () => {
   assert.equal(config.outputDirectory, "public");
   assert.equal(config.functions["api/chat.js"].maxDuration, 120);
   assert.equal(config.functions["api/chat.js"].supportsCancellation, true);
-  assert.deepEqual(fs.readdirSync("public").sort(), ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "favicon.svg", "index.html", "styles.css"]);
+  assert.deepEqual(fs.readdirSync("public").sort(), ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "favicon.svg", "index.html", "proposal-model.js", "proposal.css", "proposal.js", "styles.css"]);
   assert.equal(JSON.parse(fs.readFileSync("package.json")).engines.node, "24.x");
 });
