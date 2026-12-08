@@ -19,7 +19,7 @@ for (const group of ["dependencies", "devDependencies", "optionalDependencies"])
 assert.ok(config.functions["api/chat.js"], "Vercel API function must be configured");
 
 const publicRoot = path.join(root, "public");
-const assets = ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "proposal-model.js", "proposal.css", "proposal.js", "styles.css"];
+const assets = ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "proposal-intake.js", "proposal-model.js", "proposal.css", "proposal.js", "styles.css"];
 assert.deepEqual(fs.readdirSync(publicRoot).sort(), assets,
   "Review the public asset allowlist before publishing additional files");
 for (const asset of assets) {
@@ -50,6 +50,10 @@ const css = fs.readFileSync(path.join(publicRoot, "styles.css"), "utf8");
 for (const match of css.matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/gi)) {
   checkReference(match[1]);
 }
+
+const uploadRules = fs.readFileSync(path.join(root, ".vercelignore"), "utf8").split(/\r?\n/);
+assert.ok(uploadRules.includes("!/proposal-intake-prompt.js"), "Vercel CLI uploads must include the intake prompt");
+for (const asset of assets) assert.ok(uploadRules.includes(`!/public/${asset}`), `Vercel CLI uploads must include ${asset}`);
 
 // Importing the handler must work without opening a server or calling a provider.
 global.fetch = async () => { throw new Error("External network disabled in deploy check"); };

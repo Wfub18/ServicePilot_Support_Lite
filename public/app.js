@@ -4,6 +4,8 @@ const sendButton = document.querySelector("#send-button");
 const messagesElement = document.querySelector("#messages");
 const newConversationButton = document.querySelector("#new-conversation-button");
 const draftStatus = document.querySelector("#draft-status");
+const transferButton = document.querySelector("#chat-to-proposal");
+const transferStatus = document.querySelector("#chat-to-proposal-status");
 const initialGreeting = messagesElement.firstElementChild.cloneNode(true);
 
 const ERROR_MESSAGE = "Сейчас не удалось получить ответ. Пожалуйста, попробуйте ещё раз.";
@@ -14,7 +16,7 @@ let isSending = false;
 let requestId = 0;
 let activeController = null;
 
-function startNewConversation() {
+function startNewConversation({ focus = true } = {}) {
   // Invalidate first: an aborted request must never affect the next dialogue.
   requestId += 1;
   activeController?.abort();
@@ -24,12 +26,13 @@ function startNewConversation() {
   messagesElement.scrollTo({ top: 0, behavior: "instant" });
   input.value = "";
   if (draftStatus) draftStatus.textContent = "";
+  if (transferStatus) transferStatus.hidden = true;
   resetEquipment?.();
   resetTco?.();
   supportMap?.reset();
   resizeInput();
   setSending(false);
-  input.focus();
+  if (focus) input.focus();
 }
 
 function scrollToLatest() {
@@ -100,6 +103,7 @@ function createCopyActions(text, {
   copy.type = "button";
   copy.className = "copy-summary-button";
   copy.textContent = buttonLabel;
+  copy.title = `${buttonLabel}. Текст можно вставить в письмо или документ.`;
   const status = document.createElement("p");
   status.setAttribute("role", "status");
   const manual = document.createElement("textarea");
@@ -640,6 +644,7 @@ function setSending(value) {
   input.disabled = value;
   sendButton.disabled = value;
   sendButton.setAttribute("aria-busy", String(value));
+  if (transferButton) transferButton.disabled = value || !conversation.some(({ role }) => role === "user");
 }
 
 async function sendMessage(text) {
@@ -706,6 +711,63 @@ async function sendMessage(text) {
     }
   }
 }
+
+async function extractProposalFromChat() {
+  if (isSending || !conversation.some(({ role }) => role === "user")) return;
+  const id = ++requestId;
+  const controller = new AbortController();
+  activeController = controller;
+  const messages = [];
+  let remaining = 16000;
+  for (const { role, content } of conversation.slice(-24).reverse()) {
+    const bounded = content.slice(0, 4000);
+    if (bounded.length > remaining) break;
+    messages.unshift({ role, content: bounded });
+    remaining -= bounded.length;
+  }
+  transferStatus.hidden = false;
+  transferStatus.textContent = "AI раскладывает сведения из диалога по полям…";
+  setSending(true);
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "proposal-fields", messages }),
+      signal: controller.signal,
+    });
+    if (id !== requestId) {
+      await response.body?.cancel().catch(() => {});
+      return;
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "Не удалось подготовить данные. Попробуйте ещё раз.");
+    }
+    let intake;
+    let requestError;
+    await readChatEvents(response, (event) => {
+      if (id !== requestId) return;
+      if (event.type === "proposal-fields") intake = event.data;
+      if (event.type === "error") requestError = event.error;
+      if (event.type === "status" && event.status === "retrying") transferStatus.textContent = RETRYING_MESSAGE;
+    }, controller.signal);
+    if (id !== requestId) return;
+    if (!intake || requestError) throw new Error(requestError || "AI не вернул данные для заполнения.");
+    transferStatus.hidden = true;
+    globalThis.ServicePilotProposalReview.open(intake);
+  } catch (error) {
+    if (id !== requestId) return;
+    transferStatus.hidden = false;
+    transferStatus.textContent = error.message || "Не удалось подготовить данные. Попробуйте ещё раз.";
+  } finally {
+    if (id === requestId) {
+      activeController = null;
+      setSending(false);
+    }
+  }
+}
+
+transferButton?.addEventListener("click", extractProposalFromChat);
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

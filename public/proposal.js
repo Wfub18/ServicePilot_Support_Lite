@@ -4,6 +4,7 @@
   } = globalThis.ServicePilotProposal;
   const { equipment } = globalThis.ServicePilotAdvisory.knowledge;
   const equipmentReference = globalThis.ServicePilotEquipmentReference;
+  const { labels: intakeLabels, costs: intakeCosts } = globalThis.ServicePilotIntake;
   const manualEntry = "Другое — ввести вручную";
   const termsHelp = {
     window: "Часы, в которые можно открыть обращение и получить реакцию. Для смешанного графика опишите часы по группам систем.",
@@ -51,6 +52,9 @@
   let example = false;
   let dirty = false;
   let ownDraft = null;
+  let intakeQuestions = [];
+  let proposalText = "";
+  let periodEdited = false;
   let equipmentListSequence = 0;
   const rows = new Map();
 
@@ -70,7 +74,9 @@
 
   function disclose(label, detail) {
     const details = element("details", "", "proposal-disclosure");
-    details.append(element("summary", label), element("p", detail));
+    const trigger = element("summary", label);
+    trigger.title = detail;
+    details.append(trigger, element("p", detail));
     return details;
   }
 
@@ -330,7 +336,9 @@
     overview[2].textContent = Object.values(targets).filter(({ value, excluded }) => !excluded && value !== null && value !== "").length;
     form.querySelector("#proposal-mode").textContent = example ? "Учебный пример · условные данные" : "Свой сценарий";
     form.querySelector("#proposal-example-bar").hidden = !example;
-    form.querySelector("#proposal-reset").hidden = example;
+    const questions = form.querySelector("#proposal-intake-questions");
+    questions.hidden = !intakeQuestions.length;
+    questions.querySelector("ul").replaceChildren(...intakeQuestions.map((question) => element("li", question)));
     form.querySelector("#proposal-tip").textContent = tips[step];
     const draft = readProposal();
     const model = buildProposal(draft);
@@ -477,6 +485,8 @@
   }
 
   function renderReport() {
+    proposalText = "";
+    form.querySelector("#proposal-document-status").hidden = true;
     const data = readProposal();
     const { assets, targets, coverage, costs, decision, variants, comparable, unspecified, excluded } = buildProposal(data);
     const names = variants.map(({ name }) => name);
@@ -570,7 +580,9 @@
       services.append(block);
     }
     services.append(element("p", "Предложение можно использовать для запроса цены и уточнения договора. Доступность работ и условия по конкретным моделям подтверждает исполнитель."));
-    const actions = createCopyActions([summary.innerText, report.innerText].join("\n\n"), {
+    if (intakeQuestions.length) section("Что нужно уточнить по итогам диалога").append(list(intakeQuestions));
+    proposalText = [summary.innerText, report.innerText].join("\n\n");
+    const actions = createCopyActions(proposalText, {
       buttonLabel: "Скопировать текст",
       fieldLabel: "Текст предложения для ручного копирования",
       successMessage: "Текст предложения скопирован.",
@@ -619,6 +631,8 @@
     addAsset();
     dirty = false;
     example = false;
+    intakeQuestions = [];
+    periodEdited = false;
   }
 
   function setExampleCosts(values) {
@@ -636,6 +650,7 @@
     }
     reset();
     example = true;
+    periodEdited = true;
     return true;
   }
 
@@ -782,6 +797,9 @@
       (Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER);
     if (file?.format !== draftFormat || file.version !== 1 || typeof file.example !== "boolean" ||
         !Number.isInteger(file.step) || file.step < 0 || file.step >= steps.length) return false;
+    if (file.periodEdited !== undefined && typeof file.periodEdited !== "boolean") return false;
+    if (file.questions !== undefined && (!Array.isArray(file.questions) || file.questions.length > 20 ||
+        file.questions.some((question) => !text(question, 300)))) return false;
     const data = file.data;
     const count = data?.variants?.length;
     if (!Array.isArray(data?.variants) || count < 2 || count > 4 || data.variants.some((variant) => !variant ||
@@ -814,7 +832,51 @@
       variant.name = variantFields[index].title.value.trim();
     });
     data.items = Array.from(rows, ([asset, row]) => readAsset(asset, row, count));
-    return { format: draftFormat, version: 1, step, example, data };
+    return { format: draftFormat, version: 1, step, example, data, periodEdited, questions: [...intakeQuestions] };
+  }
+
+  function downloadFile(name, blob) {
+    const url = URL.createObjectURL(blob);
+    const anchor = element("a");
+    anchor.href = url;
+    anchor.download = name;
+    anchor.hidden = true;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function saveProposalDocument() {
+    if (!proposalText) return;
+    const status = form.querySelector("#proposal-document-status");
+    const filename = "ServicePilot-Offer.txt";
+    const blob = new Blob([proposalText], { type: "text/plain;charset=utf-8" });
+    status.hidden = true;
+    try {
+      if (typeof window.showSaveFilePicker === "function") {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: filename,
+          types: [{ description: "Текст предложения", accept: { "text/plain": [".txt"] } }],
+        });
+        const writer = await handle.createWritable();
+        await writer.write(blob);
+        await writer.close();
+        status.textContent = "Предложение сохранено в выбранную папку.";
+      } else {
+        downloadFile(filename, blob);
+        status.textContent = "Скачивание предложения началось. Проверьте папку загрузок браузера.";
+      }
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      if (error.name === "SecurityError" || error.name === "NotSupportedError") {
+        downloadFile(filename, blob);
+        status.textContent = "Скачивание предложения началось. Проверьте папку загрузок браузера.";
+      } else {
+        status.textContent = "Не удалось записать файл. Проверьте выбранную папку или сохраните PDF.";
+      }
+    }
+    status.hidden = false;
   }
 
   function saveDraft() {
@@ -823,15 +885,7 @@
       showFileStatus("Проверьте значения полей перед сохранением черновика.", true);
       return;
     }
-    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
-    const anchor = element("a");
-    anchor.href = url;
-    anchor.download = "ServicePilot-draft.json";
-    anchor.hidden = true;
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadFile("ServicePilot-draft.json", new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
     dirty = false;
     showFileStatus("Скачивание черновика началось. Откройте сохранённый файл, чтобы продолжить работу.");
   }
@@ -863,6 +917,8 @@
     reset();
     const { data } = saved;
     example = saved.example;
+    intakeQuestions = saved.questions ?? [];
+    periodEdited = saved.periodEdited ?? (data.economy.months !== null);
     const entries = {
       customer: data.customer, scopeNote: data.scopeNote, variantCount: count,
       months: data.economy.months, downtimeRate: data.economy.downtimeRate,
@@ -897,6 +953,7 @@
   }
 
   form.querySelector("#proposal-save-draft").addEventListener("click", saveDraft);
+  form.querySelector("#proposal-save-document").addEventListener("click", saveProposalDocument);
   form.querySelector("#proposal-open-draft").addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", openDraft);
   window.addEventListener("beforeunload", (event) => {
@@ -905,6 +962,7 @@
 
   form.addEventListener("input", ({ target }) => {
     if (target === fileInput) return;
+    if (target === form.elements.months) periodEdited = true;
     const targetField = targetFields.find(({ input }) => target === input);
     const asset = target.closest("#proposal-assets fieldset");
     const workRow = Array.from(rows.values()).find(({ workInput }) => workInput === target);
@@ -927,7 +985,10 @@
     asset.elements.family.focus();
   });
   form.querySelector("#proposal-reset").addEventListener("click", () => {
-    if (dirty && !window.confirm("Очистить черновик сервисного предложения?")) return;
+    if ((dirty || example || ownDraft || readItems().length || conversation.length || input.value.trim()) &&
+        !window.confirm("Начать новый диалог и расчёт? Текущая форма и переписка будут очищены.")) return;
+    ownDraft = null;
+    startNewConversation({ focus: false });
     reset();
     showStep(0);
   });
@@ -944,6 +1005,168 @@
   steps.forEach((button, index) => button.addEventListener("click", () => showStep(index)));
   next.addEventListener("click", () => showStep(step === 3 ? 2 : step + 1));
   back.addEventListener("click", () => showStep(step - 1, { validate: false }));
+  const intakeDialog = document.querySelector("#proposal-intake-review");
+  const intakePreview = intakeDialog.querySelector("#proposal-intake-preview");
+  const intakeApply = intakeDialog.querySelector("#proposal-intake-apply");
+  let reviewedIntake = null;
+
+  function normalizeName(value = "") {
+    return value.trim().replace(/\s+/g, " ").toLowerCase();
+  }
+
+  function intakeDisplay(key, value) {
+    if (key === "family") return equipment.find(({ id }) => id === value)?.name || value;
+    if (key === "type") return supportTypes[value] || value;
+    return severityLabels[value] || fallbackLabels[value] || contractLabels[value] || value;
+  }
+
+  function planIntake(intake) {
+    const additions = [];
+    const kept = [];
+    const writes = [];
+    let nextCount = activeVariants();
+    let firstStep = 3;
+
+    function offer(control, key, value, panel, group = "", label = intakeLabels[key]) {
+      const current = control?.value.trim();
+      if (!control || current === String(value)) return;
+      const title = group ? `${group} · ${label}` : label;
+      const defaultPeriod = control === form.elements.months && !periodEdited;
+      if ((current && current !== "unknown" && !defaultPeriod) || (control.disabled && panel < 2)) {
+        kept.push(`${title} — оставлено текущее значение`);
+        return;
+      }
+      additions.push(`${title} — ${intakeDisplay(key, value)}`);
+      writes.push(() => {
+        control.value = value;
+        control.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      firstStep = Math.min(firstStep, panel);
+    }
+
+    for (const [key, value] of Object.entries(intake.info)) offer(form.elements[key], key, value, key === "customer" ? 0 : 1);
+    for (const [key, value] of Object.entries(intake.sla)) offer(form.elements[key], key, value, 1);
+    for (const [key, value] of Object.entries(intake.economy)) offer(form.elements[key], key, value, 2);
+
+    const claimedAssets = new Set();
+    const seenSystems = new Set();
+    for (const system of intake.systems) {
+      const name = assetTitle(system);
+      const identity = [system.family, system.vendor, system.model, system.location, system.process, system.impact]
+        .map((value) => normalizeName(value)).join("|");
+      if (seenSystems.has(identity)) continue;
+      seenSystems.add(identity);
+      const partialIdentity = ["family", "vendor", "location", "process", "impact"].filter((key) => system[key]);
+      const matches = Array.from(rows).filter(([asset, row]) => {
+        if (claimedAssets.has(asset)) return false;
+        const saved = readAsset(asset, row);
+        if (!system.model) {
+          return partialIdentity.every((key) => normalizeName(saved[key]) === normalizeName(system[key]));
+        }
+        return normalizeName(saved.model) === normalizeName(system.model) &&
+          (!saved.vendor || !system.vendor || normalizeName(saved.vendor) === normalizeName(system.vendor)) &&
+          (!saved.location || !system.location || normalizeName(saved.location) === normalizeName(system.location));
+      });
+      if (matches.length > 1) {
+        kept.push(`${name} — несколько совпадений; проверьте площадку`);
+        continue;
+      }
+      const entry = matches[0] || Array.from(rows).find(([asset, row]) =>
+        !claimedAssets.has(asset) && !hasAsset(readAsset(asset, row)) && !row.workInput.value.trim());
+      if (entry) {
+        const [asset, row] = entry;
+        claimedAssets.add(asset);
+        for (const [key, value] of Object.entries(system)) {
+          offer(key === "work" ? row.workInput : asset.elements[key], key, value, key === "work" ? 1 : 0, name);
+        }
+      } else {
+        for (const [key, value] of Object.entries(system)) {
+          additions.push(`${name} · ${intakeLabels[key]} — ${intakeDisplay(key, value)}`);
+        }
+        writes.push(() => addAsset(system));
+        firstStep = 0;
+      }
+    }
+
+    const claimedOptions = new Set();
+    const seenOptions = new Set();
+    for (const variant of intake.variants) {
+      const { name, type, organization, source, costs } = variant;
+      const group = name || supportTypes[type];
+      const identity = name ? `name:${normalizeName(name)}` : `type:${type}`;
+      if (seenOptions.has(identity)) continue;
+      seenOptions.add(identity);
+      const byName = name && variantFields.findIndex((fields, index) =>
+        !claimedOptions.has(index) && normalizeName(variantName(fields, index)) === normalizeName(name));
+      const matchesType = type ? variantFields.flatMap((fields, index) =>
+        fields.type.value === type && !claimedOptions.has(index) ? [index] : []) : [];
+      if (!name && matchesType.length > 1) {
+        kept.push(`${group} — для переноса проверьте варианты вручную`);
+        continue;
+      }
+      const blank = variantFields.findIndex((fields, index) => !claimedOptions.has(index) &&
+        ![fields.title, fields.type, fields.organization, fields.source, ...costOptions[index].inputs.values()]
+          .some((control) => control.value.trim()));
+      const index = Number.isInteger(byName) && byName >= 0 ? byName :
+        !name && matchesType.length === 1 ? matchesType[0] : blank;
+      if (index < 0) {
+        kept.push(`${group} — для переноса проверьте варианты вручную`);
+        continue;
+      }
+      claimedOptions.add(index);
+      nextCount = Math.max(nextCount, index + 1);
+      const fields = variantFields[index];
+      const variantValues = { name, type, organization, source };
+      for (const [key, value] of Object.entries(variantValues)) {
+        if (value !== undefined) offer(key === "name" ? fields.title : fields[key], key, value, 1, group);
+      }
+      for (const [key, value] of Object.entries(costs)) {
+        offer(costOptions[index].inputs.get(key), key, value, 2, group, intakeCosts[key]);
+      }
+    }
+    return { additions, kept, writes, nextCount, firstStep };
+  }
+
+  function intakeSection(title, entries) {
+    if (!entries.length) return;
+    const section = element("section", "", "proposal-block");
+    section.append(element("h3", title), list(entries));
+    intakePreview.append(section);
+  }
+
+  function reviewIntake(data) {
+    reviewedIntake = data;
+    const { additions, kept } = planIntake(data);
+    intakePreview.replaceChildren();
+    intakeDialog.querySelector("#proposal-intake-note").textContent = example
+      ? "Сейчас открыт учебный пример. Данные попадут в него и останутся учебными. Свой черновик можно открыть после выхода из примера."
+      : "Приложение заполнит пустые поля. Проверьте значения перед переносом.";
+    intakeSection("Будет добавлено", additions);
+    intakeSection("Сохранены текущие значения", kept);
+    intakeSection("Что ещё нужно уточнить", data.questions);
+    if (!intakePreview.childElementCount) intakePreview.append(element("p", "В диалоге пока нет новых данных для переноса."));
+    intakeApply.disabled = !additions.length && !data.questions.length;
+    if (!intakeDialog.open) intakeDialog.showModal();
+  }
+
+  globalThis.ServicePilotProposalReview = { open: reviewIntake };
+  intakeDialog.querySelector("#proposal-intake-close").addEventListener("click", () => intakeDialog.close());
+  intakeDialog.addEventListener("close", () => {
+    if (!intakeDialog.open) reviewedIntake = null;
+  });
+  intakeApply.addEventListener("click", () => {
+    if (!reviewedIntake) return;
+    const { writes, nextCount, firstStep } = planIntake(reviewedIntake);
+    form.elements.variantCount.value = nextCount;
+    for (const write of writes) write();
+    intakeQuestions = [...new Set([...intakeQuestions, ...reviewedIntake.questions])].slice(0, 20);
+    const questions = form.querySelector("#proposal-intake-questions");
+    questions.open = Boolean(intakeQuestions.length);
+    dirty = true;
+    intakeDialog.close();
+    showStep(firstStep === 3 ? 0 : firstStep, { validate: false });
+  });
+
   const discussionTopics = [
     ["Что уточнить по системам?", "Помоги уточнить инфраструктуру и её критичность. Задай до трёх вопросов о зависимых процессах, резерве, гарантиях или запчастях."],
     ["Какие условия уточнить по SLA?", "Помоги уточнить SLA. Укажи до трёх условий, которые нужно проверить у исполнителя. Разделяй реакцию, прибытие инженера, восстановление и допустимую потерю данных."],
@@ -991,6 +1214,7 @@
     const row = element("div", "", "proposal-topic");
     const button = element("button", `Спросить AI · ${label}`, "equipment-button");
     button.type = "button";
+    button.title = "Подготовить вопрос по этому шагу. Текст откроется в чате для проверки.";
     const hint = element("small", "Откроется черновик вопроса в чате. Проверьте его перед отправкой.");
     const status = element("p", "", "proposal-help");
     status.setAttribute("role", "status");

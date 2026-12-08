@@ -309,3 +309,21 @@
 @media print {
   .proposal-printing :is(.proposal-document-bar, .proposal-toolbar) { display: none; }
 }
+
+.chat-proposal-actions {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  padding: 0 16px 13px;
+}
+.chat-proposal-actions small, .chat-proposal-actions p { color: #4e5e68; font-size: .85rem; }
+.chat-proposal-actions p { margin: 0; }
+.chat-proposal-actions button:disabled { opacity: .63; cursor: default; }
+.proposal-intake-questions { padding: 10px 12px; background: #fff6df; border-radius: 9px; }
+.proposal-intake-questions ul { margin: 7px 0 0; padding-inline-start: 20px; }
+#proposal-intake-preview { display: grid; gap: 10px; margin: 10px 0 15px; }
+#proposal-intake-preview h3, #proposal-intake-preview p { margin: 0; }
+#proposal-intake-preview ul { margin: 5px 0 0; padding-inline-start: 21px; overflow-wrap: anywhere; }
+@media print {
+  .proposal-printing .proposal-intake-questions { display: none; }
+}

@@ -42,10 +42,10 @@ async function withServer(t, handler, run) {
 
 test("local assets and private paths", async (t) => {
   await withServer(t, createChatHandler(), async (request) => {
-    for (const path of ["/", "/app.js", "/styles.css", "/favicon.svg", "/catalog.js", "/catalog-view.js", "/advisory.js", "/equipment-reference.js"]) {
+    for (const path of ["/", "/app.js", "/styles.css", "/favicon.svg", "/catalog.js", "/catalog-view.js", "/advisory.js", "/equipment-reference.js", "/proposal-intake.js"]) {
       assert.equal((await request({ path, method: "GET", body: "" })).status, 200);
     }
-    for (const path of ["/.env", "/server.js", "/ServicePilot_Support_Lite_SUBMIT.zip"]) {
+    for (const path of ["/.env", "/server.js", "/proposal-intake-prompt.js", "/ServicePilot_Support_Lite_SUBMIT.zip"]) {
       assert.equal((await request({ path, method: "GET", body: "" })).status, 404);
     }
   });
@@ -71,6 +71,52 @@ test("successful NDJSON and bounded provider request", async (t) => {
     assert.equal(JSON.parse(res.text).type, "reply");
     assert.ok(res.text.endsWith("\n"));
     assert.equal(calls, 1);
+  });
+});
+
+test("proposal intake uses a separate extraction instruction and returns validated fields", async (t) => {
+  let calls = 0;
+  const handler = createChatHandler({ fetchImplementation: async (_url, options) => {
+    calls++;
+    const body = JSON.parse(options.body);
+    assert.deepEqual(body.input, messages);
+    assert.match(body.instructions, /сообщил или подтвердил пользователь/);
+    assert.equal(body.store, false);
+    return new Response(JSON.stringify({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
+        systems: [{ vendor: "HPE", model: "3PAR 8400", quantity: -4, family: "storage", coverage: "covered" }],
+        sla: { reaction: 30, recovery: "2 часа" },
+        variants: [{ type: "hybrid", costs: { operations: 50000, repairs: 0, contract: -1 } }],
+        questions: ["Какой срок восстановления нужен?"],
+        likeForLike: true,
+      }) }] }],
+    }));
+  } });
+  await withServer(t, handler, async (request) => {
+    const res = await request({ body: JSON.stringify({ messages, mode: "proposal-fields" }) });
+    assert.equal(res.status, 200);
+    const event = JSON.parse(res.text);
+    assert.deepEqual(event, {
+      type: "proposal-fields",
+      data: {
+        info: {}, systems: [{ family: "storage", vendor: "HPE", model: "3PAR 8400" }],
+        sla: { reaction: 30 }, economy: {},
+        variants: [{ type: "hybrid", costs: { operations: 50000, repairs: 0 } }],
+        questions: ["Какой срок восстановления нужен?"],
+      },
+    });
+    const invalid = await request({ body: JSON.stringify({ messages, mode: "custom" }) });
+    assert.equal(invalid.status, 400);
+    assert.equal(calls, 1);
+  });
+});
+
+test("proposal intake keeps a malformed model reply out of the frontend", async (t) => {
+  const handler = createChatHandler({ fetchImplementation: async () => answer() });
+  await withServer(t, handler, async (request) => {
+    const result = await request({ body: JSON.stringify({ messages, mode: "proposal-fields" }) });
+    assert.equal(JSON.parse(result.text).type, "error");
   });
 });
 
@@ -317,6 +363,6 @@ test("deployment configuration exposes only frontend assets", () => {
   assert.equal(config.outputDirectory, "public");
   assert.equal(config.functions["api/chat.js"].maxDuration, 120);
   assert.equal(config.functions["api/chat.js"].supportsCancellation, true);
-  assert.deepEqual(fs.readdirSync("public").sort(), ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "proposal-model.js", "proposal.css", "proposal.js", "styles.css"]);
+  assert.deepEqual(fs.readdirSync("public").sort(), ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "proposal-intake.js", "proposal-model.js", "proposal.css", "proposal.js", "styles.css"]);
   assert.equal(JSON.parse(fs.readFileSync("package.json")).engines.node, "24.x");
 });

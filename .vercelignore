@@ -2,6 +2,7 @@
 /*
 !/server.js
 !/consultation.js
+!/proposal-intake-prompt.js
 !/package.json
 !/vercel.json
 !/api/
@@ -16,6 +17,7 @@
 !/public/catalog.js
 !/public/catalog-view.js
 !/public/proposal-model.js
+!/public/proposal-intake.js
 !/public/proposal.js
 !/public/proposal.css
 !/public/styles.css

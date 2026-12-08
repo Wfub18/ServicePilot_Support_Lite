@@ -81,7 +81,7 @@ const reply = (text = "Ответ") => new Response(JSON.stringify({ type: "repl
 
 function setup(writeText = async () => {}) {
   const elements = Object.fromEntries(["chat-form", "message-input", "send-button", "messages",
-    "new-conversation-button"].map((id) => [`#${id}`, new Element()]));
+    "new-conversation-button", "chat-to-proposal", "chat-to-proposal-status"].map((id) => [`#${id}`, new Element()]));
   const messages = elements["#messages"];
   const initial = new Element("article");
   initial.className = "message assistant-message";
@@ -92,9 +92,11 @@ function setup(writeText = async () => {}) {
   messages.append(initial);
   const calls = [];
   const logs = [];
+  const reviews = [];
   const context = vm.createContext({
     document: { querySelector: (selector) => elements[selector], createElement: (tag) => new Element(tag) },
     navigator: { clipboard: { writeText } },
+    ServicePilotProposalReview: { open: (data) => reviews.push(data) },
     AbortController, TextDecoder,
     console: { error: (...args) => logs.push(args) },
     // Intentionally ignores abort: stale results must be harmless even then.
@@ -109,7 +111,8 @@ function setup(writeText = async () => {}) {
   const send = elements["#send-button"];
   const button = elements["#new-conversation-button"];
   return {
-    messages, input, send, button, calls, logs, initial, form: elements["#chat-form"],
+    messages, input, send, button, calls, logs, initial, form: elements["#chat-form"], reviews,
+    transfer: () => elements["#chat-to-proposal"].emit("click"),
     reset: () => button.emit("click"),
     submit(text) { input.value = text; return elements["#chat-form"].emit("submit"); },
     history: () => JSON.parse(vm.runInContext("JSON.stringify(conversation)", context)),
@@ -393,4 +396,20 @@ test("Enter submits, Shift+Enter does not, and resize remains bounded", async ()
   assert.equal(submits, 1);
   app.calls[0].resolve(reply());
   await pending;
+});
+
+test("starting a new chat cancels an outstanding proposal extraction", async () => {
+  const app = setup();
+  const chat = app.submit("Нужна поддержка серверов");
+  app.calls[0].resolve(reply("Уточните допуск на площадку"));
+  await chat;
+  const extraction = app.transfer();
+  assert.equal(app.calls[1].payload.mode, "proposal-fields");
+  assert.deepEqual(app.calls[1].payload.messages.map(({ role }) => role), ["user", "assistant"]);
+  app.reset();
+  assert.equal(app.calls[1].signal.aborted, true);
+  app.calls[1].resolve(new Response(JSON.stringify({ type: "proposal-fields", data: { info: { customer: "Склад" } } }) + "\n"));
+  await extraction;
+  assert.deepEqual(app.reviews, []);
+  assert.deepEqual(app.history(), []);
 });

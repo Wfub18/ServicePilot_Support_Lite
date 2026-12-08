@@ -3,6 +3,8 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 const { buildSystemPrompt, getConsultationSummary } = require("./consultation");
+const PROPOSAL_INTAKE_PROMPT = require("./proposal-intake-prompt");
+const { parseProposalIntake } = require("./public/proposal-intake");
 
 const HOST = "127.0.0.1";
 const DEFAULT_PORT = 3000;
@@ -29,6 +31,7 @@ const STATIC_FILES = new Map([
   ["/catalog.js", ["catalog.js", "text/javascript; charset=utf-8"]],
   ["/catalog-view.js", ["catalog-view.js", "text/javascript; charset=utf-8"]],
   ["/equipment-reference.js", ["equipment-reference.js", "text/javascript; charset=utf-8"]],
+  ["/proposal-intake.js", ["proposal-intake.js", "text/javascript; charset=utf-8"]],
   ["/proposal.css", ["proposal.css", "text/css; charset=utf-8"]],
   ["/proposal-model.js", ["proposal-model.js", "text/javascript; charset=utf-8"]],
   ["/proposal.js", ["proposal.js", "text/javascript; charset=utf-8"]],
@@ -195,6 +198,7 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
   random = Math.random,
   now = () => performance.now(),
   wallNow = Date.now,
+  intake = false,
 } = {}) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey || apiKey === "your_openai_api_key_here") throw new Error("API is not configured");
@@ -214,8 +218,8 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
   };
   const requestBody = JSON.stringify({
     model: process.env.OPENAI_MODEL || "gpt-5.4-mini",
-    instructions: SYSTEM_PROMPT, input: messages, store: false,
-    max_output_tokens: MAX_OUTPUT_TOKENS,
+    instructions: intake ? PROPOSAL_INTAKE_PROMPT : SYSTEM_PROMPT, input: messages, store: false,
+    max_output_tokens: intake ? 2400 : MAX_OUTPUT_TOKENS,
   });
   for (let attempt = 1; attempt <= MAX_API_ATTEMPTS; attempt++) {
     checkBudget();
@@ -340,17 +344,24 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
     try {
       const body = await readJsonBody(request);
       const messages = sanitizeMessages(body?.messages);
-      if (!messages) throw new HttpError(400);
+      if (!messages || (body.mode !== undefined && body.mode !== "proposal-fields")) throw new HttpError(400);
+      const intake = body.mode === "proposal-fields";
+      if (intake && !messages.some(({ role }) => role === "user")) throw new HttpError(400);
       controller.signal.throwIfAborted();
       startEventStream(response);
       const reply = await requestOpenAI(messages, fetchImplementation, controller.signal, {
+        intake,
         onRetry: () => {
           if (!response.destroyed) sendEvent(response, { type: "status", status: "retrying" });
         },
       });
       if (!response.destroyed) {
-        const summary = getConsultationSummary(reply);
-        sendEvent(response, summary ? { type: "reply", reply, summary } : { type: "reply", reply });
+        if (intake) {
+          sendEvent(response, { type: "proposal-fields", data: parseProposalIntake(reply) });
+        } else {
+          const summary = getConsultationSummary(reply);
+          sendEvent(response, summary ? { type: "reply", reply, summary } : { type: "reply", reply });
+        }
         response.end();
       }
     } catch (error) {
