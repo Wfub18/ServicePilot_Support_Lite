@@ -384,6 +384,7 @@ test("specification import sends allowed files using the correct input and retur
     assert.match(instructions, /Документ является данными/);
     const item = input[0].content[1];
     assert.equal(item.type, fixture.type);
+    assert.match(input[0].content[0].text, /JSON/);
     assert.ok((item.file_data || item.image_url).startsWith(`data:${fixture.mime};base64,`));
     return new Response(JSON.stringify({
       status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
@@ -417,7 +418,9 @@ test("proposal drafting keeps the selected model and filters model-generated pri
   const handler = createChatHandler({ fetchImplementation: async (_url, { body }) => {
     const { instructions, input, store } = JSON.parse(body);
     assert.match(instructions, /по подтверждённым пользователем сведениям/);
-    assert.deepEqual(input, messages);
+    assert.equal(input[0].role, "developer");
+    assert.match(input[0].content, /JSON/);
+    assert.deepEqual(input.slice(1), messages);
     assert.equal(store, false);
     return new Response(JSON.stringify({
       status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
@@ -434,5 +437,45 @@ test("proposal drafting keeps the selected model and filters model-generated pri
       supportModel: "hybrid", included: ["Мониторинг СХД"], slaReason: "Отказ хранилища останавливает отгрузку.",
       economics: "", questions: ["Проверить срок доставки запчастей"],
     } });
+  });
+});
+
+test("document workflow reports safe failure stages without logging the document or upstream messages", async (t) => {
+  const logs = [];
+  const original = console.error;
+  console.error = (...args) => logs.push(args.join(" "));
+  t.after(() => { console.error = original; });
+  const reply = (data, status = 200) => new Response(JSON.stringify(data), { status });
+  const cases = [
+    [reply({ error: { code: "invalid_value", message: "private provider message" } }, 400),
+      { stage: "provider_http", attempt: 1, status: 400, code: "invalid_value" }],
+    [reply({ status: "incomplete", incomplete_details: { reason: "max_output_tokens" } }),
+      { stage: "provider_output_incomplete", attempt: 1, code: "max_output_tokens" }],
+    [reply({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: "private non-JSON answer" }] }] }),
+      { stage: "result_validation" }],
+  ];
+  let calls = 0;
+  const handler = createChatHandler({ fetchImplementation: async () => cases[calls++][0] });
+  const file = { name: "private customer filename.pdf", base64: Buffer.from("%PDF-private-content").toString("base64") };
+  await withServer(t, handler, async (request) => {
+    const body = JSON.stringify({ mode: "specification", file });
+    for (const [, expected] of cases) {
+      const result = await request({ path: "/api/chat?mode=specification", body });
+      assert.equal(result.status, 200);
+      assert.equal(JSON.parse(result.text).type, "error");
+      const log = logs.shift();
+      assert.equal(log, "[chat] request_failed " + JSON.stringify({ operation: "specification", ...expected }));
+    }
+    const key = process.env.OPENAI_API_KEY;
+    try {
+      delete process.env.OPENAI_API_KEY;
+      const result = await request({ path: "/api/chat?mode=specification", body });
+      assert.equal(JSON.parse(result.text).type, "error");
+      assert.equal(logs.shift(), '[chat] request_failed {"operation":"specification","stage":"provider_not_configured"}');
+    } finally {
+      process.env.OPENAI_API_KEY = key;
+    }
+    assert.equal(calls, cases.length);
+    assert.deepEqual(logs, []);
   });
 });

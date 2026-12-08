@@ -40,7 +40,7 @@ function specificationInput(file) {
   const source = mime.startsWith("image/") ? { type: "input_image", image_url: address }
     : { type: "input_file", filename: `specification.${extension}`, file_data: address };
   return [{ role: "user", content: [
-    { type: "input_text", text: "Извлеки позиции оборудования из приложенной спецификации." }, source,
+    { type: "input_text", text: "Извлеки позиции оборудования из приложенной спецификации и верни один JSON-объект." }, source,
   ] }];
 }
 
@@ -49,7 +49,6 @@ function specificationResult(raw) {
   const systems = result.systems.filter(({ model, family }) => model || family).map((item) =>
     Object.fromEntries(Object.entries(item).filter(([key]) => ["family", "vendor", "model", "quantity", "location"].includes(key))));
   return { info: {}, systems, sla: {}, economy: {}, variants: [], questions: result.questions };
-
 }
 
 const modes = new Set(["internal", "hybrid", "contract", "outsourcing"]);

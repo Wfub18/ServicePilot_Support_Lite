@@ -167,6 +167,24 @@ const RETRYABLE_NETWORK_CODES = new Set([
   "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_SOCKET",
 ]);
 
+const PROVIDER_CODES = new Set([
+  "invalid_request_error", "invalid_value", "unsupported_value", "invalid_file", "invalid_file_format",
+  "file_too_large", "invalid_api_key", "authentication_error", "permission_denied", "model_not_found",
+  "insufficient_quota", "billing_hard_limit_reached", "context_length_exceeded", "rate_limit_exceeded",
+  "rate_limit_error", "slow_down", "server_error", "max_output_tokens", "content_filter",
+]);
+
+function knownProviderCode(...values) {
+  return values.find((value) => PROVIDER_CODES.has(value));
+}
+
+class ProviderFailure extends Error {
+  constructor(stage, details = {}) {
+    super("OpenAI request failed");
+    this.diagnostics = { stage, ...details };
+  }
+}
+
 function isTemporaryNetworkError(error) {
   if (error?.name === "AbortError" || error?.name === "TimeoutError") return false;
   return RETRYABLE_NETWORK_CODES.has(error?.cause?.code || error?.code);
@@ -207,7 +225,9 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
   jsonOutput = false,
 } = {}) {
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey || apiKey === "your_openai_api_key_here") throw new Error("API is not configured");
+  if (!apiKey || apiKey === "your_openai_api_key_here") {
+    throw new ProviderFailure("provider_not_configured");
+  }
   const configuredTimeout = Number(process.env.OPENAI_TIMEOUT_MS);
   const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0
     ? Math.floor(Math.min(configuredTimeout, DEFAULT_TIMEOUT_MS)) : DEFAULT_TIMEOUT_MS;
@@ -233,6 +253,7 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
     let apiResponse;
     let retryAfter = 0;
     let retryable = false;
+    let failure;
     const attemptController = new AbortController();
     const attemptSignal = AbortSignal.any([apiSignal, attemptController.signal]);
     // Bound header/error-body waiting. Once HTTP succeeds, body reading may
@@ -248,9 +269,9 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
       });
     } catch (error) {
       checkBudget();
-      if (!attemptController.signal.aborted && !isTemporaryNetworkError(error)) {
-        throw new Error("Provider request failed");
-      }
+      const timedOut = attemptController.signal.aborted;
+      failure = new ProviderFailure(timedOut ? "provider_attempt_timeout" : "provider_network", { attempt });
+      if (!timedOut && !isTemporaryNetworkError(error)) throw failure;
       retryable = true;
     } finally {
       if (!apiResponse || apiResponse.ok || apiSignal.aborted || now() >= deadline) {
@@ -261,11 +282,20 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
     if (apiResponse?.ok) {
       // Never retry after a successful response starts arriving, even if its
       // body is truncated or a network error interrupts JSON parsing.
-      const data = await apiResponse.json();
+      let data;
+      try {
+        data = await apiResponse.json();
+      } catch {
+        checkBudget();
+        throw new ProviderFailure("provider_response_invalid", { attempt });
+      }
       checkBudget();
       const text = extractResponseText(data);
       if (!text || data.status === "incomplete" || data.status === "failed") {
-        throw new Error("Provider returned no complete answer");
+        const code = knownProviderCode(data?.incomplete_details?.reason, data?.error?.code);
+        const stage = data?.status === "incomplete" ? "provider_output_incomplete"
+          : data?.status === "failed" ? "provider_output_failed" : "provider_output_empty";
+        throw new ProviderFailure(stage, { attempt, code });
       }
       return text;
     }
@@ -278,16 +308,19 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
       }
       checkBudget();
       retryable = isRetryableHttpError(apiResponse.status, data);
+      failure = new ProviderFailure("provider_http", {
+        attempt, status: apiResponse.status, code: knownProviderCode(data?.error?.code, data?.error?.type),
+      });
       if (apiResponse.status === 429 || apiResponse.status === 503) {
         retryAfter = retryAfterMs(apiResponse.headers.get("retry-after"), wallNow);
       }
     }
-    if (!retryable || attempt === MAX_API_ATTEMPTS) throw new Error("Provider request failed");
+    if (!retryable || attempt === MAX_API_ATTEMPTS) throw failure;
     const backoff = 1000 * 2 ** (attempt - 1) + Math.floor(random() * 100);
     const delayMs = Math.max(backoff, retryAfter);
     // Do not shorten Retry-After to squeeze another request into the budget.
     if (!Number.isFinite(delayMs) || delayMs >= deadline - now()) {
-      throw new Error("Provider retry exceeds time budget");
+      throw new ProviderFailure("provider_retry_budget", { attempt });
     }
     checkBudget();
     onRetry();
@@ -348,6 +381,8 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
     request.signal?.addEventListener("abort", onCancel, { once: true });
     if (request.signal?.aborted) onCancel();
     response.on("close", onClose);
+    let operation;
+    let stage = "provider_request";
     try {
       const fileRoute = new URL(request.url, "http://localhost").searchParams.get("mode") === "specification";
       const body = await readJsonBody(request, fileRoute ? MAX_FILE_BODY : MAX_BODY_SIZE);
@@ -360,7 +395,12 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
       if (!messages || ((intake || proposal) && !messages.some(({ role }) => role === "user"))) throw new HttpError(400);
       controller.signal.throwIfAborted();
       startEventStream(response);
-      const reply = await requestOpenAI(messages, fetchImplementation, controller.signal, {
+      operation = specification ? "specification" : proposal ? "service-proposal" : undefined;
+      const input = proposal ? [
+        { role: "developer", content: "Сформируй ответ как один JSON-объект по заданной схеме." },
+        ...messages,
+      ] : messages;
+      const reply = await requestOpenAI(input, fetchImplementation, controller.signal, {
         instructions: specification ? SPECIFICATION_PROMPT : proposal ? SERVICE_PROMPT : intake ? PROPOSAL_INTAKE_PROMPT : SYSTEM_PROMPT,
         outputLimit: specification ? 6000 : intake ? 2400 : MAX_OUTPUT_TOKENS,
         jsonOutput: specification || proposal,
@@ -368,6 +408,7 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
           if (!response.destroyed) sendEvent(response, { type: "status", status: "retrying" });
         },
       });
+      stage = "result_validation";
       if (!response.destroyed) {
         if (specification) {
           sendEvent(response, { type: "proposal-fields", data: specificationResult(reply) });
@@ -386,8 +427,14 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
         if (!response.destroyed) response.end();
         return;
       }
-      // Never log arbitrary errors, causes, headers, prompts or provider bodies.
-      console.error("[chat] request_failed");
+      // Log only internal stages and recognized provider codes for document workflows.
+      if (operation) {
+        const diagnostics = error instanceof ProviderFailure ? error.diagnostics
+          : { stage: error instanceof DOMException && error.name === "TimeoutError" ? "provider_timeout" : stage };
+        console.error("[chat] request_failed", JSON.stringify({ operation, ...diagnostics }));
+      } else {
+        console.error("[chat] request_failed");
+      }
       if (response.destroyed) return;
       if (response.headersSent) {
         sendEvent(response, { type: "error", error: API_ERROR_MESSAGE });
