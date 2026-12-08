@@ -26,7 +26,7 @@
           <span class="brand-name">ServicePilot<span class="brand-support"> Support</span></span>
         </div>
         <div class="topbar-actions">
-          <a class="catalog-link" href="#proposal">Конструктор</a>
+          <a class="catalog-link" href="#proposal" data-open-constructor>Конструктор</a>
           <a class="catalog-link" href="#chat-heading">AI-консультация</a>
           <a class="catalog-link" href="#catalog-heading">Каталог</a>
         </div>
@@ -38,7 +38,7 @@
             <h1 id="main-heading">Сравните затраты на ИТ-поддержку и риски простоя</h1>
             <p>Для ИТ-руководителей, закупок и поставщиков услуг. Сравните условия поддержки, обоснуйте выбор и сохраните предложение в PDF.</p>
             <div class="proposal-hero-actions">
-              <a class="proposal-primary" href="#proposal">Открыть конструктор</a>
+              <a class="proposal-primary" href="#proposal" data-open-constructor>Открыть конструктор</a>
               <button class="proposal-example equipment-button" type="button" data-load-example>Разобрать пример</button>
             </div>
             <button type="button" class="proposal-case-link" data-load-mixed-example>Пример «Четыре модели поддержки»</button>
@@ -73,6 +73,10 @@
                   <li><button type="button" data-step="3"><b>4</b><span>Предложение</span><small>Вывод и документ</small></button></li>
                 </ol>
               </nav>
+              <div class="proposal-example-bar" id="proposal-example-bar" hidden>
+                <span>Учебный пример</span>
+                <button class="equipment-button" id="proposal-exit-example" type="button">Выйти из примера</button>
+              </div>
               <div class="proposal-controls">
                 <button class="equipment-button" id="proposal-back" type="button" hidden>Назад</button>
                 <button class="proposal-primary" id="proposal-next" type="button" aria-describedby="proposal-next-hint">К условиям поддержки</button>

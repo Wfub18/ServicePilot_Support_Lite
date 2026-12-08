@@ -268,6 +268,21 @@
   background: var(--page-bg);
 }
 .proposal-toolbar .proposal-controls { margin: 0; padding: 6px 1px 5px; border: 0; }
+.proposal-example-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: 5px;
+  padding: 3px 6px 3px 10px;
+  border: 1px solid #e8d4a0;
+  border-radius: 9px;
+  background: #fff6df;
+  color: #79500f;
+  font-size: .86rem;
+  font-weight: 650;
+}
 .proposal .equipment-button { color: #155b4b; }
 .proposal .equipment-button:hover { background: #eaf6f2; }
 .proposal :is(input, select, textarea, h2, button) { scroll-margin-block-start: 160px; }

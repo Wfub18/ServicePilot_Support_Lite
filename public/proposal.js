@@ -50,6 +50,7 @@
   let step = 0;
   let example = false;
   let dirty = false;
+  let ownDraft = null;
   let equipmentListSequence = 0;
   const rows = new Map();
 
@@ -158,8 +159,8 @@
     return title.value.trim() || supportTypes[type.value] || optionNames[index];
   }
 
-  function visibleStatuses({ selects }) {
-    return selects.slice(0, activeVariants()).map((select) => select.value);
+  function readStatuses({ selects }, count) {
+    return selects.slice(0, count).map((select) => select.value);
   }
 
   function updateStatusControls({ selects }, names, label) {
@@ -171,11 +172,11 @@
     });
   }
 
-  function readAsset(asset, { statuses, workInput }) {
+  function readAsset(asset, { statuses, workInput }, count = activeVariants()) {
     const values = Object.fromEntries(Array.from(asset.elements)
       .filter(({ name }) => name).map((input) => [input.name, input.value.trim()]));
     values.quantity = readNumber(asset.elements.quantity);
-    values.statuses = visibleStatuses(statuses);
+    values.statuses = readStatuses(statuses, count);
     values.work = workInput.value.trim();
     return values;
   }
@@ -185,24 +186,24 @@
       [severity, fallback, contract].some((value) => value !== "unknown");
   }
 
-  function readItems() {
-    return Array.from(rows, ([asset, row]) => readAsset(asset, row)).filter(hasAsset);
+  function readItems(count = activeVariants()) {
+    return Array.from(rows, ([asset, row]) => readAsset(asset, row, count)).filter(hasAsset);
   }
 
-  function readTargets() {
+  function readTargets(count = activeVariants()) {
     return Object.fromEntries(targetFields.map(({ id, input, statuses, excluded }) => [id, {
       excluded: excluded.checked,
       value: input.type === "number" ? readNumber(input) : input.value,
-      statuses: visibleStatuses(statuses),
+      statuses: readStatuses(statuses, count),
     }]));
   }
 
-  function readProposal() {
+  function readProposal(count = activeVariants()) {
     return {
-      items: readItems(),
-      targets: readTargets(),
-      sources: variantFields.slice(0, activeVariants()).map(({ source }) => source.value.trim()),
-      variants: variantFields.slice(0, activeVariants()).map((variant, index) => ({
+      items: readItems(count),
+      targets: readTargets(count),
+      sources: variantFields.slice(0, count).map(({ source }) => source.value.trim()),
+      variants: variantFields.slice(0, count).map((variant, index) => ({
         name: variantName(variant, index),
         type: variant.type.value,
         organization: variant.organization.value.trim(),
@@ -215,7 +216,7 @@
         rateSource: form.elements.rateSource.value.trim(),
         downtimeScope: form.elements.downtimeScope.value.trim(),
         likeForLike: form.elements.likeForLike.checked,
-        options: costOptions.slice(0, activeVariants()).map(({ inputs }) => Object.fromEntries(Array.from(inputs, ([key, input]) =>
+        options: costOptions.slice(0, count).map(({ inputs }) => Object.fromEntries(Array.from(inputs, ([key, input]) =>
           [key, input.type === "number" ? readNumber(input) : input.value.trim()]))),
       },
     };
@@ -328,6 +329,8 @@
     overview[1].textContent = items.filter(({ severity }) => severity === "stop").length;
     overview[2].textContent = Object.values(targets).filter(({ value, excluded }) => !excluded && value !== null && value !== "").length;
     form.querySelector("#proposal-mode").textContent = example ? "Учебный пример · условные данные" : "Свой сценарий";
+    form.querySelector("#proposal-example-bar").hidden = !example;
+    form.querySelector("#proposal-reset").hidden = example;
     form.querySelector("#proposal-tip").textContent = tips[step];
     const draft = readProposal();
     const model = buildProposal(draft);
@@ -624,10 +627,34 @@
     });
   }
 
-  function loadExample() {
-    if (dirty && !window.confirm("Заменить текущий черновик учебным примером?")) return;
+  function beginExample() {
+    if (example && dirty && !window.confirm("Загрузить учебный пример? Изменения в текущем примере будут сброшены.")) {
+      return false;
+    }
+    if (!example) {
+      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty };
+    }
     reset();
     example = true;
+    return true;
+  }
+
+  function exitExample() {
+    if (!example) return;
+    if (dirty && !window.confirm("Выйти из примера? Изменения в учебном примере будут сброшены.")) return;
+    const saved = ownDraft;
+    ownDraft = null;
+    if (saved) {
+      restoreDraft(saved);
+      dirty = saved.dirty;
+    } else {
+      reset();
+      showStep(0);
+    }
+  }
+
+  function loadExample() {
+    if (!beginExample()) return;
     form.elements.customer.value = "Распределительный центр";
     form.elements.scopeNote.value = "Учебный сценарий: критичный контур отгрузки 24/7, офисные рабочие места в будни. Целевой выезд и восстановление требуют письменного подтверждения.";
     form.elements.downtimeRate.value = 15000;
@@ -680,9 +707,7 @@
   }
 
   function loadMixedExample() {
-    if (dirty && !window.confirm("Заменить текущий черновик учебным примером?")) return;
-    reset();
-    example = true;
+    if (!beginExample()) return;
     form.elements.variantCount.value = "4";
     form.elements.customer.value = "Склад с дневной отгрузкой";
     form.elements.scopeNote.value = "Покрытие и суммы заданы для учебного сравнения. Отгрузка работает в рабочее время. Для гибрида предусмотрены подмена инженера и договорённость с подрядчиком о разовых выездах.";
@@ -783,13 +808,17 @@
         costFields.every(({ name }) => name === "downtimeSource" ? text(option[name], 400) : number(option[name])));
   }
 
-  function saveDraft() {
-    const data = readProposal();
+  function captureDraft(count = activeVariants()) {
+    const data = readProposal(count);
     data.variants.forEach((variant, index) => {
       variant.name = variantFields[index].title.value.trim();
     });
-    data.items = Array.from(rows, ([asset, row]) => readAsset(asset, row));
-    const file = { format: draftFormat, version: 1, step, example, data };
+    data.items = Array.from(rows, ([asset, row]) => readAsset(asset, row, count));
+    return { format: draftFormat, version: 1, step, example, data };
+  }
+
+  function saveDraft() {
+    const file = captureDraft();
     if (!isDraftFile(file)) {
       showFileStatus("Проверьте значения полей перед сохранением черновика.", true);
       return;
@@ -820,12 +849,22 @@
       showFileStatus("Файл не распознан. Выберите JSON, сохранённый из конструктора ServicePilot.", true);
       return;
     }
-    if (dirty && !window.confirm("Заменить текущий черновик содержимым файла?")) return;
+    if (saved.example && !example) {
+      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty };
+    } else if (dirty || (!saved.example && ownDraft?.dirty)) {
+      if (!window.confirm("Заменить текущий черновик содержимым файла?")) return;
+    }
+    if (!saved.example) ownDraft = null;
+    restoreDraft(saved, saved.data.variants.length);
+    showFileStatus("Черновик открыт. Вы на том же шаге, на котором сохранили файл.");
+  }
+
+  function restoreDraft(saved, count = saved.activeCount) {
     reset();
     const { data } = saved;
     example = saved.example;
     const entries = {
-      customer: data.customer, scopeNote: data.scopeNote, variantCount: data.variants.length,
+      customer: data.customer, scopeNote: data.scopeNote, variantCount: count,
       months: data.economy.months, downtimeRate: data.economy.downtimeRate,
       rateSource: data.economy.rateSource, downtimeScope: data.economy.downtimeScope,
     };
@@ -855,14 +894,13 @@
     }
     setExampleCosts(data.economy.options);
     showStep(saved.step, { validate: false });
-    showFileStatus("Черновик открыт. Вы на том же шаге, на котором сохранили файл.");
   }
 
   form.querySelector("#proposal-save-draft").addEventListener("click", saveDraft);
   form.querySelector("#proposal-open-draft").addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", openDraft);
   window.addEventListener("beforeunload", (event) => {
-    if (dirty) event.preventDefault();
+    if (dirty || ownDraft?.dirty) event.preventDefault();
   });
 
   form.addEventListener("input", ({ target }) => {
@@ -889,12 +927,18 @@
     asset.elements.family.focus();
   });
   form.querySelector("#proposal-reset").addEventListener("click", () => {
-    if (dirty || example) {
-      if (!window.confirm("Очистить черновик сервисного предложения?")) return;
-    }
+    if (dirty && !window.confirm("Очистить черновик сервисного предложения?")) return;
     reset();
     showStep(0);
   });
+  form.querySelector("#proposal-exit-example").addEventListener("click", exitExample);
+  for (const link of document.querySelectorAll("[data-open-constructor]")) {
+    link.addEventListener("click", (event) => {
+      if (!example) return;
+      event.preventDefault();
+      exitExample();
+    });
+  }
   document.querySelector("[data-load-example]").addEventListener("click", loadExample);
   document.querySelector("[data-load-mixed-example]").addEventListener("click", loadMixedExample);
   steps.forEach((button, index) => button.addEventListener("click", () => showStep(index)));
