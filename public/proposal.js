@@ -4,7 +4,7 @@
   } = globalThis.ServicePilotProposal;
   const { equipment } = globalThis.ServicePilotAdvisory.knowledge;
   const equipmentReference = globalThis.ServicePilotEquipmentReference;
-  const { labels: intakeLabels, costs: intakeCosts } = globalThis.ServicePilotIntake;
+  const { labels: intakeLabels, costs: intakeCosts, isProcessContextRow } = globalThis.ServicePilotIntake;
   const manualEntry = "Другое — ввести вручную";
   const termsHelp = {
     window: "Часы, в которые можно открыть обращение и получить реакцию. Для смешанного графика опишите часы по группам систем.",
@@ -54,6 +54,14 @@
   let ownDraft = null;
   let intakeQuestions = [];
   let proposalText = "";
+  let serviceDraft;
+  let serviceController;
+  const monitoringLabels = { required: "Нужен", optional: "Желателен", none: "Не нужен" };
+  const serviceActions = form.querySelector("#service-proposal-actions");
+  const serviceReview = form.querySelector("#service-proposal-review");
+  const serviceStatus = form.querySelector("#service-proposal-status");
+  const serviceDialog = document.querySelector("#service-proposal-dialog");
+  const serviceReviewContent = serviceDialog.querySelector("#service-review-content");
   let periodEdited = false;
   let equipmentListSequence = 0;
   const rows = new Map();
@@ -102,6 +110,7 @@
     return { layout, selects };
   }
 
+  const comparisonFields = form.querySelector(".workspace-comparison");
   const variantFields = optionNames.map((name, index) => {
     const group = element("fieldset", "", "proposal-subcard");
     const type = element("select");
@@ -215,6 +224,8 @@
         organization: variant.organization.value.trim(),
       })),
       scopeNote: form.elements.scopeNote.value.trim(),
+      monitoring: form.elements.monitoring.value,
+      monitoringDetails: form.elements.monitoringDetails.value.trim(),
       customer: form.elements.customer.value.trim(),
       economy: {
         months: readNumber(form.elements.months),
@@ -264,6 +275,13 @@
     refreshLists();
   }
 
+  function removeAsset(asset) {
+    rows.get(asset).review.remove();
+    asset.remove();
+    rows.delete(asset);
+    if (!rows.size) addAsset();
+  }
+
   function addAsset(values = {}, coverage = []) {
     const asset = document.querySelector("#proposal-asset-template").content.firstElementChild.cloneNode(true);
     const family = asset.elements.family;
@@ -286,10 +304,7 @@
     rows.set(asset, { review, reviewTitle, reviewHint, statuses, workInput });
     remove.addEventListener("click", () => {
       const adjacent = asset.nextElementSibling || asset.previousElementSibling;
-      rows.delete(asset);
-      asset.remove();
-      review.remove();
-      if (!rows.size) addAsset();
+      removeAsset(asset);
       dirty = true;
       updateOverview();
       (adjacent?.elements.family || addAssetButton).focus();
@@ -355,10 +370,10 @@
     });
   }
 
-  function section(title) {
+  function section(title, parent = report) {
     const card = element("section", "", "proposal-block");
     card.append(element("h4", title));
-    report.append(card);
+    parent.append(card);
     return card;
   }
 
@@ -418,6 +433,11 @@
     return value > 0 && value < 0.01 ? "Менее 0,01 ч" : `${numbers.format(value)} ч`;
   }
 
+  function formatCostField(name, value) {
+    if (name === "downtimeSource") return value || "Требует уточнения";
+    return name === "downtimeHours" ? hours(value) : rubles(value);
+  }
+
   function compareAmount(value, reference) {
     const difference = value - reference;
     return difference === 0 ? "столько же" : `на ${rubles(Math.abs(difference))} ${difference > 0 ? "выше" : "ниже"}`;
@@ -447,10 +467,8 @@
     const labels = ["Показатель", ...names];
     card.append(element("p", `Объём оценки простоя: ${downtimeScope || "требует уточнения"}.`));
     if (costs.error) card.append(element("p", costs.error, "proposal-sample-mark"));
-    const assumptions = costFields.map(({ name, label }) => [label, ...options.map((option) => {
-      if (name === "downtimeSource") return option[name] || "Требует уточнения";
-      return name === "downtimeHours" ? hours(option[name]) : rubles(option[name]);
-    })]);
+    const assumptions = costFields.map(({ name, label }) =>
+      [label, ...options.map((option) => formatCostField(name, option[name]))]);
     if (costs.estimates) {
       const { estimates, breakEvenHours, higherCost } = costs;
       card.append(table(labels, [
@@ -484,11 +502,77 @@
       element("p", "Прямые затраты = (договоры + эксплуатация) × месяцы + закупки и внедрение + расходы вне договора. Потери = часы простоя × потери за час. Прогноз зависит от введённых оценок."));
   }
 
+  function renderBusinessCase(data, model, option) {
+    const { variants, comparable, costs } = model;
+    const baseline = data.variants.findIndex(({ type }) => type === "baseline");
+    const reference = baseline >= 0 ? baseline : model.decision.benchmark;
+    const caseBlock = section("Стоимость поддержки и потери от простоя", summary);
+    const details = data.economy.options[option];
+    const estimate = costs.estimates?.[option];
+    const baselineCost = costs.estimates?.[reference];
+    if (details) {
+      caseBlock.append(labelledReason("Вариант", variants[option].name));
+      caseBlock.append(labelledReason("Договоры и подписки", details.contract === null
+        ? "Требуется цена поставщика или внутренняя смета."
+        : `${rubles(details.contract)}/мес. по введённым данным. Источник — ${data.sources[option] || "уточняется"}.`));
+      if (estimate) caseBlock.append(labelledReason("Все прямые расходы", `${rubles(estimate.direct)} за ${data.economy.months} мес.`));
+    } else {
+      const prices = data.economy.options.flatMap(({ contract }, index) => contract === null ? [] : [
+        `${variants[index].name} — ${rubles(contract)}/мес. за договоры и подписки, источник: ${data.sources[index] || "уточняется"}.`,
+      ]);
+      if (prices.length) caseBlock.append(list(prices));
+      else caseBlock.append(labelledReason("Оценка поддержки", "Для расчёта стоимости нужны цены поставщиков или внутренние сметы. Добавьте их на шаге «Экономика»."));
+
+    }
+    if (!data.economy.options.some(({ contract }) => contract !== null)) {
+      const rateCard = element("details", "", "proposal-disclosure");
+      rateCard.append(element("summary", "Показать ориентиры учебного каталога"),
+        list(globalThis.ServicePilotCatalog.packages.map(({ name, price }) => `${name} — ${price}`)),
+        element("p", "Цены относятся к стандартным пакетам. Стоимость выбранных работ и условия для конкретного оборудования уточняются отдельно."));
+      caseBlock.append(rateCard);
+    }
+    const without = data.economy.options[baseline];
+    if (without?.downtimeHours != null && data.economy.downtimeRate !== null) {
+      const rate = data.economy.downtimeRate;
+      const loss = without.downtimeHours * rate;
+      if (Number.isFinite(loss) && loss <= Number.MAX_SAFE_INTEGER) {
+        caseBlock.append(labelledReason("Потери при простое без требуемого SLA",
+          `${hours(without.downtimeHours)} × ${rubles(rate)}/ч = ${rubles(loss)} за ${data.economy.months} мес. Это прогноз по введённой оценке.`));
+      }
+    } else if (baseline < 0) {
+      caseBlock.append(element("p", "Для оценки простоя без нужного SLA задайте такой вариант в условиях поддержки и внесите прогноз его простоя."));
+    } else {
+      caseBlock.append(element("p", "Для оценки потерь без требуемого SLA нужны часы простоя и стоимость часа."));
+    }
+    if (option !== undefined && reference !== option && estimate?.total != null && baselineCost?.total != null) {
+      const saving = baselineCost.total - estimate.total;
+      const direction = saving === 0 ? "Итоговые затраты равны" : `Экономия ${saving > 0 ? "по выбранному варианту" : "по альтернативе"} — ${rubles(Math.abs(saving))}`;
+      caseBlock.append(labelledReason(comparable ? "Экономическое обоснование" : "Предварительное сравнение",
+        `${direction} за ${data.economy.months} мес. относительно варианта «${variants[reference].name}».`));
+    }
+  }
+
+  function renderServiceDraft(result) {
+    const model = result.supportModel && supportTypes[result.supportModel];
+    const block = element("div", "", "workspace-ai-result");
+    block.append(element("h4", model ? `Проект от AI · ${model}` : "Проект сервисного предложения от AI"));
+    if (result.included.length) block.append(element("strong", "Что включить в поддержку"), list(result.included));
+    if (result.slaReason) block.append(labelledReason("Почему нужен такой SLA", result.slaReason));
+    if (result.economics) block.append(labelledReason("Что влияет на экономику", result.economics));
+    if (result.questions.length) block.append(element("strong", "Что подтвердить перед запросом цены"), list(result.questions));
+    summary.append(block);
+  }
+
   function renderReport() {
     proposalText = "";
     form.querySelector("#proposal-document-status").hidden = true;
     const data = readProposal();
-    const { assets, targets, coverage, costs, decision, variants, comparable, unspecified, excluded } = buildProposal(data);
+    const model = buildProposal(data);
+    const { assets, targets, coverage, costs, decision, variants, comparable, unspecified, excluded } = model;
+    serviceActions.hidden = !assets.length;
+    const currentDraft = serviceDraft?.key === JSON.stringify(data) ? serviceDraft.result : null;
+    serviceReview.textContent = currentDraft ? "Перепроверить и обновить проект AI" : "Проверить и отправить AI";
+    if (!currentDraft && !serviceController) serviceStatus.hidden = true;
     const names = variants.map(({ name }) => name);
     summary.replaceChildren();
     report.replaceChildren();
@@ -520,7 +604,9 @@
       for (const caveat of decision.caveats || []) {
         const gaps = [...assets.filter(({ statuses }) => statuses[caveat.index] === "gap").map(({ title }) => title),
           ...targets.filter(({ statuses }) => statuses[caveat.index] === "gap").map(({ name }) => name)];
-        const reason = caveat.status === "gap" ? `разрыв по обязательным условиям: ${gaps.join(", ")}` : "условия требуют подтверждения";
+        const reason = caveat.status === "gap"
+          ? (gaps.length ? `разрыв по обязательным условиям: ${gaps.join(", ")}` : "вариант задан без требуемого SLA")
+          : "условия требуют подтверждения";
         const saving = chosen.total - costs.estimates[caveat.index].total;
         verdict.append(labelledReason(`«${caveat.name}»`, `затраты ниже на ${rubles(saving)}. ${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`));
       }
@@ -549,7 +635,12 @@
       }
     }
     summary.append(verdict);
+    if (currentDraft) renderServiceDraft(currentDraft);
     if (costs.estimates?.length === 2) summary.append(renderMetrics(costs, comparable));
+    const matchingOptions = data.variants.flatMap(({ type }, index) =>
+      currentDraft?.supportModel && type === currentDraft.supportModel ? [index] : []);
+    const aiOption = matchingOptions.length === 1 ? matchingOptions[0] : undefined;
+    renderBusinessCase(data, model, option ?? aiOption);
     const matrix = section("Покрытие и обязательные условия");
     matrix.append(table(["Система или требование", ...names], [
       ["Общая оценка", ...coverage.map(status)],
@@ -580,7 +671,7 @@
       services.append(block);
     }
     services.append(element("p", "Предложение можно использовать для запроса цены и уточнения договора. Доступность работ и условия по конкретным моделям подтверждает исполнитель."));
-    if (intakeQuestions.length) section("Что нужно уточнить по итогам диалога").append(list(intakeQuestions));
+    if (intakeQuestions.length) section("Что нужно уточнить после переноса").append(list(intakeQuestions));
     proposalText = [summary.innerText, report.innerText].join("\n\n");
     const actions = createCopyActions(proposalText, {
       buttonLabel: "Скопировать текст",
@@ -592,11 +683,14 @@
   }
 
   function showStep(index, { validate = true, focus = true } = {}) {
+    if (focus) globalThis.ServicePilotWorkspace?.show("proposal");
     if (validate) {
       const invalid = form.querySelector("input:invalid, select:invalid, textarea:invalid");
       if (invalid) {
         const invalidStep = Number(invalid.closest("[data-panel]").dataset.panel);
         showStep(invalidStep, { validate: false, focus: false });
+        const details = invalid.closest("details");
+        if (details) details.open = true;
         invalid.reportValidity();
         return;
       }
@@ -619,7 +713,11 @@
   }
 
   function reset() {
+    serviceController?.abort();
+    serviceDraft = undefined;
+    serviceStatus.hidden = true;
     form.reset();
+    comparisonFields.open = false;
     form.querySelector("#proposal-file-status").hidden = true;
     assetList.replaceChildren();
     coverageList.replaceChildren();
@@ -646,7 +744,7 @@
       return false;
     }
     if (!example) {
-      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty };
+      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty, serviceDraft };
     }
     reset();
     example = true;
@@ -661,6 +759,8 @@
     ownDraft = null;
     if (saved) {
       restoreDraft(saved);
+      serviceDraft = saved.serviceDraft;
+      if (serviceDraft && step === 3) renderReport();
       dirty = saved.dirty;
     } else {
       reset();
@@ -707,12 +807,14 @@
       statuses.selects[0].value = current;
       statuses.selects[1].value = target;
     });
-    variantFields[0].type.value = "contract";
-    variantFields[0].title.value = optionNames[0];
+    variantFields[0].type.value = "baseline";
+    variantFields[0].title.value = "Текущая схема без требуемого SLA";
     variantFields[0].source.value = "Условный действующий договор и журнал инцидентов за 12 месяцев.";
     variantFields[1].type.value = "contract";
     variantFields[1].title.value = optionNames[1];
     variantFields[1].source.value = "Условная предварительная смета. Покрытие СХД, прибытие и восстановление ожидают подтверждения.";
+    form.elements.monitoring.value = "required";
+    form.elements.monitoringDetails.value = "Серверы отгрузки и СХД круглосуточно.";
     const costValues = [
       { contract: 60000, operations: 30000, oneTime: 0, repairs: 120000, downtimeHours: 30, downtimeSource: "Учебный журнал: 30 ч простоя отгрузки за 12 месяцев." },
       { contract: 80000, operations: 35000, oneTime: 60000, repairs: 50000, downtimeHours: 8, downtimeSource: "Допущение после внедрения резерва. Проверить пробным переключением." },
@@ -809,6 +911,8 @@
       statuses.every((status) => Object.hasOwn(coverageLabels, status));
     if (!Array.isArray(data.sources) || data.sources.length !== count ||
         data.sources.some((source) => !text(source, 400)) || !text(data.customer, 160) || !text(data.scopeNote, 1200)) return false;
+    if (data.monitoring && !Object.hasOwn(monitoringLabels, data.monitoring)) return false;
+    if (data.monitoringDetails !== undefined && !text(data.monitoringDetails, 400)) return false;
     if (!Array.isArray(data.items) || data.items.length > 500 || data.items.some((item) => !item ||
         !Object.entries(assetFields).every(([key, limit]) => text(item[key], limit)) ||
         (item.family && !equipment.some(({ id }) => id === item.family)) ||
@@ -904,7 +1008,7 @@
       return;
     }
     if (saved.example && !example) {
-      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty };
+      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty, serviceDraft };
     } else if (dirty || (!saved.example && ownDraft?.dirty)) {
       if (!window.confirm("Заменить текущий черновик содержимым файла?")) return;
     }
@@ -921,11 +1025,13 @@
     periodEdited = saved.periodEdited ?? (data.economy.months !== null);
     const entries = {
       customer: data.customer, scopeNote: data.scopeNote, variantCount: count,
+      monitoring: data.monitoring, monitoringDetails: data.monitoringDetails,
       months: data.economy.months, downtimeRate: data.economy.downtimeRate,
       rateSource: data.economy.rateSource, downtimeScope: data.economy.downtimeScope,
     };
     for (const [key, value] of Object.entries(entries)) form.elements[key].value = value ?? "";
     form.elements.likeForLike.checked = data.economy.likeForLike;
+    comparisonFields.open = data.variants.some(({ name, type }) => name || type);
     data.variants.forEach(({ name, type, organization }, index) => {
       const fields = variantFields[index];
       fields.title.value = name;
@@ -1009,6 +1115,7 @@
   const intakePreview = intakeDialog.querySelector("#proposal-intake-preview");
   const intakeApply = intakeDialog.querySelector("#proposal-intake-apply");
   let reviewedIntake = null;
+  let cleanupCheckbox = null;
 
   function normalizeName(value = "") {
     return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -1017,6 +1124,7 @@
   function intakeDisplay(key, value) {
     if (key === "family") return equipment.find(({ id }) => id === value)?.name || value;
     if (key === "type") return supportTypes[value] || value;
+    if (key === "monitoring") return monitoringLabels[value] || value;
     return severityLabels[value] || fallbackLabels[value] || contractLabels[value] || value;
   }
 
@@ -1048,11 +1156,16 @@
     for (const [key, value] of Object.entries(intake.sla)) offer(form.elements[key], key, value, 1);
     for (const [key, value] of Object.entries(intake.economy)) offer(form.elements[key], key, value, 2);
 
-    const claimedAssets = new Set();
+    const obsolete = Array.from(rows).filter(([asset, row]) => {
+      const current = readAsset(asset, row, optionNames.length);
+      return !current.work && current.statuses.every((status) => status === "pending") &&
+        intake.processReferences?.some((name) => isProcessContextRow(current, name));
+    }).map(([asset]) => asset);
+    const claimedAssets = new Set(obsolete);
     const seenSystems = new Set();
     for (const system of intake.systems) {
       const name = assetTitle(system);
-      const identity = [system.family, system.vendor, system.model, system.location, system.process, system.impact]
+      const identity = [system.family, system.vendor, system.model, system.location, system.process, system.impact, String(system.quantity ?? "")]
         .map((value) => normalizeName(value)).join("|");
       if (seenSystems.has(identity)) continue;
       seenSystems.add(identity);
@@ -1061,7 +1174,14 @@
         if (claimedAssets.has(asset)) return false;
         const saved = readAsset(asset, row);
         if (!system.model) {
-          return partialIdentity.every((key) => normalizeName(saved[key]) === normalizeName(system[key]));
+          if (!system.family) {
+            return partialIdentity.length > 0 &&
+              partialIdentity.every((key) => normalizeName(saved[key]) === normalizeName(system[key]));
+          }
+          return !saved.model && saved.family === system.family &&
+            (!saved.quantity || !system.quantity || saved.quantity === system.quantity) &&
+            ["vendor", "location", "process"].every((key) =>
+              !saved[key] || !system[key] || normalizeName(saved[key]) === normalizeName(system[key]));
         }
         return normalizeName(saved.model) === normalizeName(system.model) &&
           (!saved.vendor || !system.vendor || normalizeName(saved.vendor) === normalizeName(system.vendor)) &&
@@ -1124,7 +1244,7 @@
         offer(costOptions[index].inputs.get(key), key, value, 2, group, intakeCosts[key]);
       }
     }
-    return { additions, kept, writes, nextCount, firstStep };
+    return { additions, kept, writes, nextCount, firstStep, obsolete };
   }
 
   function intakeSection(title, entries) {
@@ -1134,18 +1254,37 @@
     intakePreview.append(section);
   }
 
-  function reviewIntake(data) {
+  function reviewIntake(data, { source } = {}) {
+    intakeDialog.querySelector("#proposal-intake-heading").textContent = source === "file"
+      ? "Проверьте позиции из файла" : "Проверьте данные из AI-диалога";
     reviewedIntake = data;
-    const { additions, kept } = planIntake(data);
+    const { additions, kept, obsolete } = planIntake(data);
+    cleanupCheckbox = null;
     intakePreview.replaceChildren();
     intakeDialog.querySelector("#proposal-intake-note").textContent = example
       ? "Сейчас открыт учебный пример. Данные попадут в него и останутся учебными. Свой черновик можно открыть после выхода из примера."
       : "Приложение заполнит пустые поля. Проверьте значения перед переносом.";
+    if (data.commonProcess) {
+      intakePreview.append(element("p", `Общий зависимый процесс для указанных групп оборудования — «${data.commonProcess}». Проверьте эту привязку перед переносом.`));
+    }
     intakeSection("Будет добавлено", additions);
     intakeSection("Сохранены текущие значения", kept);
     intakeSection("Что ещё нужно уточнить", data.questions);
-    if (!intakePreview.childElementCount) intakePreview.append(element("p", "В диалоге пока нет новых данных для переноса."));
-    intakeApply.disabled = !additions.length && !data.questions.length;
+    const hasUpdates = Boolean(additions.length || data.questions.length);
+    if (obsolete.length) {
+      cleanupCheckbox = control("removeObsoleteProcessRows", "checkbox");
+      const label = element("label", "", "proposal-check");
+      const names = [...new Set(obsolete.map((asset) => {
+        const { process, model } = readAsset(asset, rows.get(asset));
+        return process || model;
+      }))].map((name) => `«${name}»`).join(", ");
+      label.append(cleanupCheckbox, element("span",
+        `Убрать ранее добавленные строки из списка оборудования (${obsolete.length}): ${names}.`));
+      intakePreview.append(label);
+      cleanupCheckbox.addEventListener("change", () => { intakeApply.disabled = !hasUpdates && !cleanupCheckbox.checked; });
+    }
+    if (!intakePreview.childElementCount) intakePreview.append(element("p", "Новых данных для переноса пока нет."));
+    intakeApply.disabled = !hasUpdates;
     if (!intakeDialog.open) intakeDialog.showModal();
   }
 
@@ -1156,9 +1295,11 @@
   });
   intakeApply.addEventListener("click", () => {
     if (!reviewedIntake) return;
-    const { writes, nextCount, firstStep } = planIntake(reviewedIntake);
+    const { writes, nextCount, firstStep, obsolete } = planIntake(reviewedIntake);
     form.elements.variantCount.value = nextCount;
+    if (reviewedIntake.variants.length) comparisonFields.open = true;
     for (const write of writes) write();
+    if (cleanupCheckbox?.checked) obsolete.forEach(removeAsset);
     intakeQuestions = [...new Set([...intakeQuestions, ...reviewedIntake.questions])].slice(0, 20);
     const questions = form.querySelector("#proposal-intake-questions");
     questions.open = Boolean(intakeQuestions.length);
@@ -1166,6 +1307,104 @@
     intakeDialog.close();
     showStep(firstStep === 3 ? 0 : firstStep, { validate: false });
   });
+
+  function serviceSnapshot(data, model) {
+    const { items, targets, variants, ...base } = data;
+    const { decision, comparable, coverage, costs, unspecified } = model;
+    return {
+      ...base, учебныйПример: example,
+      items: items.map((item) => Object.fromEntries(Object.entries(item).filter(([, value]) => value !== "" && value !== null))),
+      targets, variants, decision, comparable, coverage, estimates: costs.estimates, unspecified,
+    };
+  }
+
+  function prepareServiceReview() {
+    const data = readProposal();
+    if (!data.items.length || serviceController) return;
+    const model = buildProposal(data);
+    const { economy } = data;
+    serviceReviewContent.replaceChildren(
+      element("p", "После подтверждения эти сведения будут обработаны AI. Если условия или цифры нужно поправить, вернитесь к редактированию."),
+      labelledReason("Заказчик или проект", data.customer || "Уточняется"),
+      element("h3", `Системы · ${model.assets.length}`),
+      list(model.assets.map(({ title, item }) => `${title} · ${item.quantity ?? "количество уточняется"}${item.location ? ` · ${item.location}` : ""}${item.process ? ` · процесс: ${item.process}` : ""}${item.impact ? ` · ${item.impact}` : ""}${item.work ? ` · работы: ${item.work}` : ""}`)),
+      element("h3", "Условия поддержки"),
+      list([
+        ...model.targets.map(({ name, value }) => `${name} — ${value}`),
+        `Мониторинг — ${monitoringLabels[data.monitoring] || "уточняется"}${data.monitoringDetails ? ` · ${data.monitoringDetails}` : ""}`,
+        data.scopeNote,
+        model.unspecified.length && `Уточнить: ${model.unspecified.join(", ")}.`,
+      ].filter(Boolean)),
+      element("h3", "Данные для экономики"),
+      element("p", `Период — ${economy.months} мес. Потери за час — ${rubles(economy.downtimeRate)}. ${model.decision.title}.`),
+      list([
+        `Процесс для оценки простоя — ${economy.downtimeScope || "уточняется"}`,
+        `Основание стоимости часа — ${economy.rateSource || "уточняется"}`,
+        economy.likeForLike ? "Сопоставимость данных отмечена." : "Сопоставимость данных требует проверки.",
+      ]),
+    );
+    model.variants.forEach(({ name, type, organization }, index) => {
+      const option = economy.options[index];
+      serviceReviewContent.append(
+        element("h4", name),
+        list([
+          type && `Модель — ${type}`,
+          organization,
+          `Источник условий и цены — ${data.sources[index] || "уточняется"}`,
+          ...costFields.map(({ name, label }) => `${label} — ${formatCostField(name, option[name])}`),
+        ].filter(Boolean)),
+      );
+    });
+    serviceDialog.showModal();
+  }
+
+  async function sendServiceProposal() {
+    if (serviceController) return;
+    const data = readProposal();
+    const key = JSON.stringify(data);
+    const model = buildProposal(data);
+    const snapshot = JSON.stringify(serviceSnapshot(data, model));
+    serviceDialog.close();
+    serviceStatus.hidden = false;
+    if (snapshot.length > 15_800) {
+      serviceStatus.textContent = "Для одного запроса слишком много подробностей. Сократите описания или отдельно рассчитайте независимые контуры. Текущий отчёт можно сохранить.";
+      return;
+    }
+    const messages = [];
+    for (let offset = 0; offset < snapshot.length; offset += 3500) {
+      messages.push({ role: "user", content: snapshot.slice(offset, offset + 3500) });
+    }
+    const preferred = data.variants[model.decision.choice]?.type;
+    const controller = new AbortController();
+    serviceController = controller;
+    serviceReview.disabled = true;
+    serviceStatus.textContent = "AI готовит индивидуальное предложение…";
+    try {
+      const result = await globalThis.ServicePilotWorkspace.request("service-proposal", { messages, preferred }, {
+        signal: controller.signal, onRetry: () => { serviceStatus.textContent = "AI повторяет запрос…"; },
+      });
+      if (key !== JSON.stringify(readProposal())) {
+        serviceStatus.textContent = "Исходные данные изменились. Проверьте обновлённые поля и отправьте их заново.";
+        return;
+      }
+      serviceDraft = { key, result };
+      if (step === 3 && !form.closest("[data-workspace-view]").hidden) renderReport();
+      serviceStatus.textContent = "Проект готов. Объём работ и пояснения добавлены к расчёту.";
+    } catch (error) {
+      if (!controller.signal.aborted) serviceStatus.textContent = error.message;
+    } finally {
+      if (serviceController === controller) {
+        serviceController = undefined;
+        serviceReview.disabled = false;
+      }
+    }
+  }
+
+  document.addEventListener("servicepilot:view", ({ detail }) => {
+    if (detail === "proposal" && step === 3) renderReport();
+  });
+  serviceReview.addEventListener("click", prepareServiceReview);
+  serviceDialog.querySelector("#service-proposal-send").addEventListener("click", sendServiceProposal);
 
   const discussionTopics = [
     ["Что уточнить по системам?", "Помоги уточнить инфраструктуру и её критичность. Задай до трёх вопросов о зависимых процессах, резерве, гарантиях или запчастях."],

@@ -14,43 +14,91 @@
   </head>
   <body>
     <div class="app-shell">
-      <header class="topbar">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" role="img">
-              <path d="M7 10.5A6.5 6.5 0 0 1 13.5 4h5A6.5 6.5 0 0 1 25 10.5v11a6.5 6.5 0 0 1-6.5 6.5H7l3.5-4.8A6.5 6.5 0 0 1 7 17.5v-7Z" />
-              <circle cx="13" cy="16" r="1.5" />
-              <circle cx="19" cy="16" r="1.5" />
-            </svg>
-          </div>
-          <span class="brand-name">ServicePilot<span class="brand-support"> Support</span></span>
-        </div>
-        <div class="topbar-actions">
-          <a class="catalog-link" href="#proposal" data-open-constructor title="Перейти к заполнению своего предложения">Конструктор</a>
-          <a class="catalog-link" href="#chat-heading" title="Перейти к чату и уточнить условия поддержки">AI-консультация</a>
-          <a class="catalog-link" href="#catalog-heading" title="Открыть учебные тарифы, покрытие и условия поддержки">Каталог</a>
-        </div>
-      </header>
+      <aside class="workspace-menu" aria-label="Разделы ServicePilot">
+        <a class="workspace-brand" href="#home">
+          <span class="workspace-logo" aria-hidden="true">SP</span>
+          <span>ServicePilot<small>ИТ-поддержка</small></span>
+        </a>
+        <nav class="workspace-nav" aria-label="Основное меню">
+          <a href="#home" data-workspace-link="home" title="Вернуться к выбору способа ввода"><span class="workspace-icon" aria-hidden="true">⌂</span>Начало</a>
+          <a href="#proposal" data-workspace-link="proposal" title="Открыть свой черновик и продолжить с текущего шага" data-open-constructor><span class="workspace-icon" aria-hidden="true">▤</span>Конструктор</a>
+          <button type="button" data-import-specification title="Загрузить спецификацию оборудования"><span class="workspace-icon" aria-hidden="true">↑</span>Загрузить файл</button>
+          <a href="#consultation" data-workspace-link="consultation" title="Обсудить системы, SLA или затраты с AI"><span class="workspace-icon" aria-hidden="true">◇</span>AI-консультация</a>
+          <a href="#examples" data-workspace-link="examples" title="Открыть учебные сценарии"><span class="workspace-icon" aria-hidden="true">▱</span>Примеры</a>
+          <a href="#catalog" data-workspace-link="catalog" title="Посмотреть условия стандартных пакетов и справочник оборудования"><span class="workspace-icon" aria-hidden="true">≡</span>Каталог</a>
+        </nav>
+      </aside>
 
-      <main>
-        <section class="proposal-hero" aria-labelledby="main-heading">
-          <div class="proposal-hero-copy">
-            <h1 id="main-heading">Сравните затраты на ИТ-поддержку и риски простоя</h1>
-            <p>Для ИТ-руководителей, закупок и поставщиков услуг. Сравните условия поддержки, обоснуйте выбор и сохраните предложение в PDF.</p>
-            <div class="proposal-hero-actions">
-              <a class="proposal-primary" href="#proposal" data-open-constructor title="Перейти к своему предложению или выйти из учебного примера">Открыть конструктор</a>
-              <button class="proposal-example equipment-button" type="button" data-load-example title="Открыть готовое сравнение двух вариантов на учебных данных">Разобрать пример</button>
+      <main class="workspace-main">
+        <section id="home" data-workspace-view class="workspace-home" aria-labelledby="main-heading">
+          <div class="workspace-hero">
+            <div>
+              <p class="workspace-kicker">Сервисное предложение</p>
+              <h1 id="main-heading">Подберите ИТ-поддержку и обоснуйте её стоимость</h1>
+              <p>Рабочее место для ИТ-руководителей и специалистов по сервису. Укажите системы и риски для бизнеса, чтобы решить, что включить в поддержку и какие затраты оправданы.</p>
+              <a class="workspace-quiet-link" href="#examples">Посмотреть готовый пример <span aria-hidden="true">→</span></a>
             </div>
-            <button type="button" class="proposal-case-link" data-load-mixed-example title="Открыть учебное сравнение четырёх моделей поддержки">Пример «Четыре модели поддержки»</button>
+            <div class="workspace-outcome">
+              <strong>Что получите</strong>
+              <ol>
+                <li>Рекомендуемая поддержка и объём работ</li>
+                <li>Требования к SLA и их обоснование</li>
+                <li>Стоимость и сравнение с потерями от простоя</li>
+              </ol>
+            </div>
           </div>
-          <div class="proposal-hero-aside">
-            <span>Из учебного примера</span>
-            <strong>Гибридная поддержка склада</strong>
-            <p>На 210 000 ₽ дешевле контракта за год с учётом простоя. Подтверждённое покрытие и причины выбора видны в предложении.</p>
+          <h2 class="workspace-section-heading">Как вам удобнее описать инфраструктуру?</h2>
+          <div class="workspace-entry-grid">
+            <article class="workspace-entry">
+              <span class="workspace-entry-icon" aria-hidden="true">↑</span>
+              <h3>Загрузить спецификацию</h3>
+              <p>AI распознает типы, модели и количество. Вы проверите результат и отредактируете карточки в конструкторе.</p>
+              <button type="button" class="proposal-primary" data-import-specification>Выбрать файл</button>
+              <small>Excel, Word, PDF, изображения, CSV и текст</small>
+            </article>
+            <article class="workspace-entry">
+              <span class="workspace-entry-icon" aria-hidden="true">◇</span>
+              <h3>Описать в диалоге</h3>
+              <p>Расскажите AI, что нужно поддерживать и чем опасен отказ. Затем перенесите сведения в форму.</p>
+              <a class="equipment-button" href="#consultation">Задать вопрос AI</a>
+            </article>
+            <article class="workspace-entry">
+              <span class="workspace-entry-icon" aria-hidden="true">▤</span>
+              <h3>Заполнить вручную</h3>
+              <p>Добавьте оборудование, требования к SLA и цифры для сравнения. К AI можно обратиться на любом шаге.</p>
+              <a class="equipment-button" href="#proposal" data-open-constructor>Открыть конструктор</a>
+            </article>
           </div>
         </section>
 
-        <section id="proposal" class="proposal" aria-label="Конструктор сервисного предложения">
+        <section id="examples" data-workspace-view class="workspace-section" aria-labelledby="workspace-examples-title" hidden>
+          <header class="workspace-section-head">
+            <h1 id="workspace-examples-title">Примеры сервисных предложений</h1>
+            <p>Условные данные. Откройте расчёт, измените допущения и посмотрите, как меняется рекомендация.</p>
+          </header>
+          <div class="workspace-entry-grid workspace-example-grid">
+            <article class="workspace-entry">
+              <h3>Критичные системы склада</h3>
+              <p>Два варианта покрытия серверов и СХД. Сравните годовые расходы и порог окупаемости.</p>
+              <button class="proposal-primary" type="button" data-load-example>Разобрать пример</button>
+            </article>
+            <article class="workspace-entry">
+              <h3>Свои силы, гибрид, контракт или аутсорсинг</h3>
+              <p>Посмотрите, какие условия дают преимущество гибриду и когда выгоднее контракт.</p>
+              <button class="proposal-primary" type="button" data-load-mixed-example>Пример «Четыре модели поддержки»</button>
+            </article>
+          </div>
+        </section>
+
+        <section id="proposal" data-workspace-view class="proposal workspace-section" hidden aria-label="Конструктор сервисного предложения">
+          <header class="workspace-section-head proposal-page-heading">
+            <h1>Конструктор предложения</h1>
+            <p>Проверьте инфраструктуру и требования. Затем сравните затраты и подготовьте индивидуальное предложение.</p>
+            <div class="workspace-inline-actions">
+              <button class="equipment-button" type="button" data-import-specification>Загрузить спецификацию</button>
+              <a class="equipment-button" href="#consultation">Дополнить в AI-чате</a>
+            </div>
+          </header>
           <form id="proposal-form">
             <div class="proposal-document-bar">
               <div>
@@ -59,7 +107,7 @@
               </div>
               <div class="proposal-file-actions">
                 <button class="equipment-button" type="button" id="proposal-save-draft" title="Скачать заполненную форму в файл ServicePilot-draft.json и продолжить работу позже">Скачать черновик</button>
-                <button class="equipment-button" type="button" id="proposal-open-draft" title="Выбрать ранее скачанный файл ServicePilot-draft.json и восстановить форму">Открыть файл</button>
+                <button class="equipment-button" type="button" id="proposal-open-draft" title="Выбрать ранее скачанный файл ServicePilot-draft.json и восстановить форму">Открыть черновик</button>
                 <button class="equipment-button" type="button" id="proposal-reset" title="Начать с пустой формы и новой переписки после подтверждения">Новый диалог и расчёт</button>
                 <input type="file" id="proposal-draft-file" accept=".json,application/json" hidden />
               </div>
@@ -87,7 +135,7 @@
             <div class="proposal-grid">
               <div class="proposal-workarea">
                 <details id="proposal-intake-questions" class="proposal-disclosure proposal-intake-questions" hidden>
-                  <summary title="Показать вопросы, которые остались после переноса из чата">Что нужно уточнить по итогам диалога</summary>
+                  <summary title="Показать вопросы, которые остались после переноса">Что нужно уточнить после переноса</summary>
                   <ul></ul>
                 </details>
                 <section data-panel="0" aria-labelledby="proposal-infra-heading">
@@ -110,8 +158,28 @@
                   <header class="proposal-panel-header">
                     <p class="proposal-step-number">Шаг 2 из 4</p>
                     <h2 tabindex="-1" id="proposal-terms-heading">Сверьте условия поддержки</h2>
-                    <p>Выберите варианты и оцените их по одной и той же инфраструктуре. Отмечайте соответствие по договору, подтверждённой смете или внутреннему регламенту.</p>
+                    <p>Укажите нужный график, сроки и мониторинг. Если уже есть договор или альтернативная схема, добавьте их для сравнения.</p>
                   </header>
+                  <div class="proposal-fields workspace-requirements">
+                    <label class="proposal-field">Мониторинг
+                      <select name="monitoring">
+                        <option value="">Не уточнён</option><option value="required">Нужен</option>
+                        <option value="optional">Желателен</option><option value="none">Не нужен</option>
+                      </select>
+                    </label>
+                    <label class="proposal-field">Что и когда отслеживать
+                      <input name="monitoringDetails" maxlength="400" placeholder="Например, СХД и сеть круглосуточно" />
+                    </label>
+                  </div>
+                  <h3>Обязательные требования к критичному контуру</h3>
+                  <p class="proposal-help">Заполните сроки и график. Если условие действительно не нужно, отметьте это явно. Для смешанного графика опишите режимы работы в примечании.</p>
+                  <div id="proposal-requirements" class="proposal-stack"></div>
+                  <label class="proposal-field">Примечание к покрытию <small>Например, для рабочих мест нужны будни, а для отгрузки 24/7. Укажите известные исключения и зависимость от запчастей.</small>
+                    <textarea name="scopeNote" maxlength="1200" rows="3"></textarea>
+                  </label>
+                  <details class="proposal-disclosure workspace-comparison">
+                    <summary>Добавить варианты и сверить покрытие</summary>
+                    <p>Откройте для сравнения внутренних затрат, гибрида, контракта, аутсорсинга или текущей схемы без нужного SLA.</p>
                   <label class="proposal-field">Сколько вариантов сравнить
                     <select name="variantCount">
                       <option value="2">Два варианта</option>
@@ -121,27 +189,18 @@
                     <small>Можно сравнить поддержку своими силами, гибрид, сервисный контракт и полный аутсорсинг. Сравнение двух договоров тоже поддерживается.</small>
                   </label>
                   <div class="proposal-fields" id="proposal-sources"></div>
-                  <h3>Покрытие по системам</h3>
                   <p class="proposal-help">Укажите, покрывает ли каждый вариант нужные работы для этой позиции. Конструктор подскажет, что проверить по типу оборудования.</p>
-                  <details class="proposal-disclosure">
-                    <summary title="Показать пояснения к статусам матрицы покрытия">Как выбирать статус покрытия</summary>
                     <p><b>Соответствует</b> — нужные работы или сроки подтверждены. <b>Есть разрыв</b> — вариант не выполняет требование. <b>Требует подтверждения</b> — данных ещё недостаточно.</p>
-                  </details>
                   <div id="proposal-asset-coverage" class="proposal-stack"></div>
                   <p id="proposal-no-coverage" class="proposal-help">Добавьте системы на первом шаге, чтобы оценить их покрытие.</p>
-                  <h3>Обязательные требования к критичному контуру</h3>
-                  <p class="proposal-help">Заполните сроки и график. Если условие действительно не нужно, отметьте это явно. Для смешанного графика опишите режимы работы в примечании.</p>
-                  <div id="proposal-requirements" class="proposal-stack"></div>
-                  <label class="proposal-field">Примечание к покрытию <small>Например, для рабочих мест нужны будни, а для отгрузки 24/7. Укажите известные исключения и зависимость от запчастей.</small>
-                    <textarea name="scopeNote" maxlength="1200" rows="3"></textarea>
-                  </label>
+                  </details>
                 </section>
 
                 <section data-panel="2" aria-labelledby="proposal-cost-heading" hidden>
                   <header class="proposal-panel-header">
                     <p class="proposal-step-number">Шаг 3 из 4</p>
                     <h2 tabindex="-1" id="proposal-cost-heading">Оцените затраты и стоимость простоя</h2>
-                    <p>Сравнивайте варианты для одних и тех же систем и одного периода. Указывайте расходы в рублях на одинаковой основе по НДС.</p>
+                    <p>Сравнивайте варианты для одних и тех же систем и одного периода. Указывайте расходы в рублях на одинаковой основе по НДС. Чтобы оценить цену отсутствия нужного SLA, задайте один из вариантов как «Без требуемого SLA».</p>
                   </header>
                   <div class="proposal-fields">
                     <label class="proposal-field">Период, месяцев
@@ -171,8 +230,15 @@
                   <header class="proposal-panel-header">
                     <p class="proposal-step-number">Шаг 4 из 4</p>
                     <h2 tabindex="-1" id="proposal-output-heading">Проверьте предложение</h2>
-                    <p>Сначала вывод для заказчика, затем условия и цифры, на которых он основан.</p>
+                    <p>Сначала вывод для заказчика, затем условия и цифры, на которых он основан. Проект работ и SLA можно получить до уточнения цены.</p>
                   </header>
+                  <div class="workspace-confirm" id="service-proposal-actions" hidden>
+                    <div><strong>Подготовьте индивидуальное предложение</strong>
+                      <p>Проверьте оборудование и условия. AI предложит объём работ и объяснит SLA. Суммы берутся из введённых данных.</p>
+                    </div>
+                    <button class="proposal-primary" type="button" id="service-proposal-review">Проверить и отправить AI</button>
+                    <p class="proposal-help" id="service-proposal-status" role="status" hidden></p>
+                  </div>
                   <div id="proposal-summary" class="proposal-report"></div>
                   <div id="proposal-export" class="proposal-export" hidden>
                     <button class="proposal-primary" type="button" id="proposal-print" title="Открыть окно печати, выбрать сохранение в PDF и указать папку" aria-describedby="proposal-print-hint">Сохранить в PDF</button>
@@ -206,9 +272,11 @@
           </form>
         </section>
 
-        <section class="intro proposal-secondary-intro" aria-labelledby="consultation-tools-heading">
-          <h2 id="consultation-tools-heading">Консультация и быстрые расчёты</h2>
-          <p>Обсудите задачу с AI, подготовьте короткую заявку или сравните расходы отдельно.</p>
+        <section id="consultation" data-workspace-view class="workspace-section workspace-consultation" aria-labelledby="chat-heading" hidden>
+        <header class="workspace-section-head" aria-labelledby="consultation-tools-heading">
+          <h1 id="consultation-tools-heading">Опишите задачу в AI-чате</h1>
+          <p>Укажите оборудование и последствия отказа. По итогам диалога перенесите сведения в конструктор и проверьте поля.</p>
+          <details class="workspace-quick"><summary>Быстрые инструменты</summary>
           <div class="starting-points">
             <button id="draft-office-question" title="Подготовить вопрос к AI о поддержке пользователей и рабочих мест" class="start-button" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
@@ -223,7 +291,8 @@
               <span>Сравнить два варианта поддержки</span>
             </button>
           </div>
-        </section>
+          </details>
+        </header>
 
         <div class="consultation-workspace">
           <section class="chat-card" aria-labelledby="chat-heading">
@@ -314,7 +383,9 @@
             </div>
           </aside>
         </div>
-        <section class="catalog" aria-labelledby="catalog-heading">
+        </section>
+
+        <section id="catalog" data-workspace-view class="catalog workspace-section" aria-labelledby="catalog-heading" hidden>
           <h2 id="catalog-heading">Учебный каталог поддержки</h2>
           <p id="catalog-notice">Учебный каталог. Все условия и цены вымышлены.</p>
           <div id="catalog-packages" class="catalog-packages"></div>
@@ -330,6 +401,31 @@
         </section>
       </main>
     </div>
+
+    <dialog id="specification-dialog" class="equipment-dialog" aria-labelledby="specification-title">
+      <header class="equipment-header">
+        <h2 id="specification-title">Загрузить спецификацию</h2>
+        <button type="button" class="equipment-button" data-workspace-close>Закрыть</button>
+      </header>
+      <p class="dialog-note">Подойдёт файл, где указаны типы оборудования и количество. После разбора проверьте распознанные строки, затем отредактируйте их в конструкторе.</p>
+      <form id="specification-form">
+        <label class="proposal-field">Файл спецификации
+          <input type="file" id="specification-file" required accept=".xls,.xlsx,.doc,.docx,.pdf,.jpg,.jpeg,.png,.webp,.csv,.tsv,.txt,.rtf,.odt" />
+        </label>
+        <p class="proposal-help">Один файл до 3 МБ, до 60 позиций за раз. В Excel проверьте все листы, а в скане — разборчивость таблицы. Файл будет отправлен в AI для разбора.</p>
+        <button class="proposal-primary" type="submit">Разобрать файл с AI</button>
+        <p class="proposal-help" id="specification-status" role="status"></p>
+      </form>
+    </dialog>
+
+    <dialog id="service-proposal-dialog" class="equipment-dialog" aria-labelledby="service-proposal-title">
+      <header class="equipment-header">
+        <h2 id="service-proposal-title">Проверка перед отправкой AI</h2>
+        <button type="button" class="equipment-button" data-workspace-close>Вернуться к редактированию</button>
+      </header>
+      <div id="service-review-content"></div>
+      <button class="proposal-primary" id="service-proposal-send" type="button">Данные верны · подготовить предложение</button>
+    </dialog>
 
     <dialog id="proposal-intake-review" class="equipment-dialog" aria-labelledby="proposal-intake-heading">
       <header class="equipment-header">
@@ -510,6 +606,7 @@
     <script src="/proposal-model.js" defer></script>
     <script src="/proposal-intake.js" defer></script>
     <script src="/equipment-reference.js" defer></script>
+    <script src="/workspace.js" defer></script>
     <script src="/proposal.js" defer></script>
   </body>
 </html>

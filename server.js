@@ -5,6 +5,9 @@ const { setTimeout: wait } = require("node:timers/promises");
 const { buildSystemPrompt, getConsultationSummary } = require("./consultation");
 const PROPOSAL_INTAKE_PROMPT = require("./proposal-intake-prompt");
 const { parseProposalIntake } = require("./public/proposal-intake");
+const {
+  MAX_FILE_BODY, SPECIFICATION_PROMPT, SERVICE_PROMPT, specificationInput, specificationResult, serviceResult,
+} = require("./proposal-workflow");
 
 const HOST = "127.0.0.1";
 const DEFAULT_PORT = 3000;
@@ -32,6 +35,7 @@ const STATIC_FILES = new Map([
   ["/catalog-view.js", ["catalog-view.js", "text/javascript; charset=utf-8"]],
   ["/equipment-reference.js", ["equipment-reference.js", "text/javascript; charset=utf-8"]],
   ["/proposal-intake.js", ["proposal-intake.js", "text/javascript; charset=utf-8"]],
+  ["/workspace.js", ["workspace.js", "text/javascript; charset=utf-8"]],
   ["/proposal.css", ["proposal.css", "text/css; charset=utf-8"]],
   ["/proposal-model.js", ["proposal-model.js", "text/javascript; charset=utf-8"]],
   ["/proposal.js", ["proposal.js", "text/javascript; charset=utf-8"]],
@@ -67,12 +71,12 @@ class HttpError extends Error {
   }
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, limit = MAX_BODY_SIZE) {
   // Vercel's Node handler may have already parsed the body.
   if (request.body !== undefined) {
     const raw = typeof request.body === "string" || Buffer.isBuffer(request.body)
       ? request.body.toString() : JSON.stringify(request.body);
-    if (Buffer.byteLength(raw, "utf8") > MAX_BODY_SIZE) throw new HttpError(413);
+    if (Buffer.byteLength(raw, "utf8") > limit) throw new HttpError(413);
     try { return JSON.parse(raw); } catch { throw new HttpError(400); }
   }
   return new Promise((resolve, reject) => {
@@ -93,7 +97,7 @@ async function readJsonBody(request) {
     };
     const onData = (chunk) => {
       size += Buffer.byteLength(chunk);
-      if (size > MAX_BODY_SIZE) return finish(new HttpError(413));
+      if (size > limit) return finish(new HttpError(413));
       chunks.push(Buffer.from(chunk));
     };
     const onEnd = () => {
@@ -198,7 +202,9 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
   random = Math.random,
   now = () => performance.now(),
   wallNow = Date.now,
-  intake = false,
+  instructions = SYSTEM_PROMPT,
+  outputLimit = MAX_OUTPUT_TOKENS,
+  jsonOutput = false,
 } = {}) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey || apiKey === "your_openai_api_key_here") throw new Error("API is not configured");
@@ -218,8 +224,9 @@ async function requestOpenAI(messages, fetchImplementation = fetch, signal, {
   };
   const requestBody = JSON.stringify({
     model: process.env.OPENAI_MODEL || "gpt-5.4-mini",
-    instructions: intake ? PROPOSAL_INTAKE_PROMPT : SYSTEM_PROMPT, input: messages, store: false,
-    max_output_tokens: intake ? 2400 : MAX_OUTPUT_TOKENS,
+    instructions, input: messages, store: false,
+    max_output_tokens: outputLimit,
+    ...(jsonOutput ? { text: { format: { type: "json_object" } } } : {}),
   });
   for (let attempt = 1; attempt <= MAX_API_ATTEMPTS; attempt++) {
     checkBudget();
@@ -342,21 +349,31 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
     if (request.signal?.aborted) onCancel();
     response.on("close", onClose);
     try {
-      const body = await readJsonBody(request);
-      const messages = sanitizeMessages(body?.messages);
-      if (!messages || (body.mode !== undefined && body.mode !== "proposal-fields")) throw new HttpError(400);
-      const intake = body.mode === "proposal-fields";
-      if (intake && !messages.some(({ role }) => role === "user")) throw new HttpError(400);
+      const fileRoute = new URL(request.url, "http://localhost").searchParams.get("mode") === "specification";
+      const body = await readJsonBody(request, fileRoute ? MAX_FILE_BODY : MAX_BODY_SIZE);
+      const mode = body?.mode;
+      const intake = mode === "proposal-fields";
+      const specification = mode === "specification";
+      const proposal = mode === "service-proposal";
+      if ((mode !== undefined && !intake && !specification && !proposal) || fileRoute !== specification) throw new HttpError(400);
+      const messages = specification ? specificationInput(body.file) : sanitizeMessages(body?.messages);
+      if (!messages || ((intake || proposal) && !messages.some(({ role }) => role === "user"))) throw new HttpError(400);
       controller.signal.throwIfAborted();
       startEventStream(response);
       const reply = await requestOpenAI(messages, fetchImplementation, controller.signal, {
-        intake,
+        instructions: specification ? SPECIFICATION_PROMPT : proposal ? SERVICE_PROMPT : intake ? PROPOSAL_INTAKE_PROMPT : SYSTEM_PROMPT,
+        outputLimit: specification ? 6000 : intake ? 2400 : MAX_OUTPUT_TOKENS,
+        jsonOutput: specification || proposal,
         onRetry: () => {
           if (!response.destroyed) sendEvent(response, { type: "status", status: "retrying" });
         },
       });
       if (!response.destroyed) {
-        if (intake) {
+        if (specification) {
+          sendEvent(response, { type: "proposal-fields", data: specificationResult(reply) });
+        } else if (proposal) {
+          sendEvent(response, { type: "service-proposal", data: serviceResult(reply, body.preferred) });
+        } else if (intake) {
           sendEvent(response, { type: "proposal-fields", data: parseProposalIntake(reply, messages) });
         } else {
           const summary = getConsultationSummary(reply);
@@ -377,7 +394,7 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
         response.end();
       } else {
         const status = error instanceof HttpError ? error.status : 503;
-        sendJson(response, status, { error: status === 400 ? "Некорректное сообщение." : API_ERROR_MESSAGE });
+        sendJson(response, status, { error: status === 400 ? "Некорректное сообщение." : status === 413 ? "Файл слишком большой." : API_ERROR_MESSAGE });
       }
     } finally {
       active -= 1;

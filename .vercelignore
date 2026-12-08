@@ -3,6 +3,7 @@
 !/server.js
 !/consultation.js
 !/proposal-intake-prompt.js
+!/proposal-workflow.js
 !/package.json
 !/vercel.json
 !/api/
@@ -19,6 +20,7 @@
 !/public/proposal-model.js
 !/public/proposal-intake.js
 !/public/proposal.js
+!/public/workspace.js
 !/public/proposal.css
 !/public/styles.css
 !/public/favicon.svg

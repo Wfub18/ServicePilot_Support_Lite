@@ -140,6 +140,7 @@ function prepareDraft(text, status, dialog) {
   dialog?.close();
   input.value = draft;
   draftStatus.textContent = "Данные добавлены в черновик. Отправьте сообщение, когда будете готовы.";
+  globalThis.ServicePilotWorkspace?.show("consultation");
   resizeInput();
   input.focus();
 }

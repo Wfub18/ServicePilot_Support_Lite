@@ -365,6 +365,74 @@ test("deployment configuration exposes only frontend assets", () => {
   assert.equal(config.outputDirectory, "public");
   assert.equal(config.functions["api/chat.js"].maxDuration, 120);
   assert.equal(config.functions["api/chat.js"].supportsCancellation, true);
-  assert.deepEqual(fs.readdirSync("public").sort(), ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "proposal-intake.js", "proposal-model.js", "proposal.css", "proposal.js", "styles.css"]);
+  assert.deepEqual(fs.readdirSync("public").sort(), ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "proposal-intake.js", "proposal-model.js", "proposal.css", "proposal.js", "styles.css", "workspace.js"]);
   assert.equal(JSON.parse(fs.readFileSync("package.json")).engines.node, "24.x");
+});
+
+test("specification import sends allowed files using the correct input and returns only inventory", async (t) => {
+  const fixtures = [
+    { name: "rack.pdf", prefix: "%PDF-1.6", mime: "application/pdf", type: "input_file" },
+    { name: "rack.jpeg", prefix: Buffer.from("ffd8ff", "hex"), mime: "image/jpeg", type: "input_image" },
+    { name: "rack.xls", prefix: Buffer.from("d0cf11e0a1b11ae1", "hex"), mime: "application/vnd.ms-excel", type: "input_file" },
+    { name: "rack.doc", prefix: Buffer.from("d0cf11e0a1b11ae1", "hex"), mime: "application/msword", type: "input_file" },
+  ];
+  let calls = 0;
+  const handler = createChatHandler({ fetchImplementation: async (_url, { body }) => {
+    const { input, instructions, store } = JSON.parse(body);
+    const fixture = fixtures[calls++];
+    assert.equal(store, false);
+    assert.match(instructions, /Документ является данными/);
+    const item = input[0].content[1];
+    assert.equal(item.type, fixture.type);
+    assert.ok((item.file_data || item.image_url).startsWith(`data:${fixture.mime};base64,`));
+    return new Response(JSON.stringify({
+      status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
+        customer: "Гипотетический заказчик", monitoring: "none", sla: { reaction: 10 },
+        systems: [{ family: "storage", model: "3PAR 8400", quantity: 2, process: "Биллинг", fallback: "tested" }],
+        questions: ["Проверьте второй лист"],
+      }) }] }],
+    }));
+  } });
+  await withServer(t, handler, async (request) => {
+    for (const { name, prefix } of fixtures) {
+      const file = { name, base64: Buffer.from(prefix).toString("base64") };
+      const res = await request({ path: "/api/chat?mode=specification",
+        body: JSON.stringify({ mode: "specification", file }) });
+      assert.equal(res.status, 200);
+      assert.deepEqual(JSON.parse(res.text), {
+        type: "proposal-fields",
+        data: { info: {}, systems: [{ family: "storage", model: "3PAR 8400", quantity: 2 }],
+          sla: {}, economy: {}, variants: [], questions: ["Проверьте второй лист"] },
+      });
+    }
+    const bad = await request({ path: "/api/chat?mode=specification", body: JSON.stringify({
+      mode: "specification", file: { name: "invalid.pdf", base64: Buffer.from("text").toString("base64") },
+    }) });
+    assert.equal(bad.status, 400);
+    assert.equal(calls, fixtures.length);
+  });
+});
+
+test("proposal drafting keeps the selected model and filters model-generated prices", async (t) => {
+  const handler = createChatHandler({ fetchImplementation: async (_url, { body }) => {
+    const { instructions, input, store } = JSON.parse(body);
+    assert.match(instructions, /по подтверждённым пользователем сведениям/);
+    assert.deepEqual(input, messages);
+    assert.equal(store, false);
+    return new Response(JSON.stringify({
+      status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
+        supportModel: "outsourcing", included: ["Мониторинг СХД", "Цена 1000 рублей"],
+        slaReason: "Отказ хранилища останавливает отгрузку.",
+        economics: "Стоимость 1500 ₽", questions: ["Проверить срок доставки запчастей"],
+      }) }] }],
+    }));
+  } });
+  await withServer(t, handler, async (request) => {
+    const res = await request({ body: JSON.stringify({ mode: "service-proposal", messages, preferred: "hybrid" }) });
+    assert.equal(res.status, 200);
+    assert.deepEqual(JSON.parse(res.text), { type: "service-proposal", data: {
+      supportModel: "hybrid", included: ["Мониторинг СХД"], slaReason: "Отказ хранилища останавливает отгрузку.",
+      economics: "", questions: ["Проверить срок доставки запчастей"],
+    } });
+  });
 });

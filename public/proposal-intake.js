@@ -1,11 +1,12 @@
 (function (root) {
   const limits = {
-    customer: 160, scopeNote: 1200, vendor: 100, model: 160, location: 160,
+    customer: 160, scopeNote: 1200, monitoringDetails: 400, vendor: 100, model: 160, location: 160,
     process: 200, impact: 600, work: 600, name: 100, organization: 500,
     source: 400, downtimeScope: 200, rateSource: 400, downtimeSource: 400,
   };
   const labels = {
     customer: "Заказчик или проект", scopeNote: "Примечание к покрытию",
+    monitoring: "Мониторинг", monitoringDetails: "Объём мониторинга",
     family: "Тип системы", vendor: "Производитель", model: "Модель", quantity: "Количество", location: "Площадка",
     process: "Зависимый процесс", impact: "Последствия отказа и обход", severity: "Влияние отказа",
     fallback: "Резерв или обход", contract: "Гарантия или контракт", work: "Какие работы нужны",
@@ -21,7 +22,8 @@
     severity: ["stop", "degraded"],
     fallback: ["tested", "untested", "none"],
     contract: ["active", "ending", "expired"],
-    type: ["internal", "hybrid", "contract", "outsourcing"],
+    type: ["internal", "hybrid", "contract", "outsourcing", "baseline"],
+    monitoring: ["required", "optional", "none"],
     window: ["Рабочие часы", "Расширенные часы", "24/7", "Смешанный график"],
   };
   const costs = { contract: "Договоры и подписки, ₽/мес.", operations: labels.operations,
@@ -147,13 +149,63 @@
     return system;
   }
 
-  function parseProposalIntake(raw, messages = []) {
+  const equipmentFamilies = new Set(["workplace", "compute", "storage", "network", "power", "retail", "facilities"]);
+  const processContextFamilies = new Set(["", "database", "cloud", "other"]);
+  const standaloneWork = /прикладн[а-я]+\s+сопровожден|отдельн[а-я]+\s+(?:сопровожден|поддержк)|сопровожден[а-я]*\s+самого\s+приложен/iu;
+
+  function nameWords(text) {
+    return normalizeEvidence(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  }
+
+  function mentionsProcess(text, name) {
+    const words = ` ${nameWords(text)} `;
+    const key = nameWords(name);
+    return key && ["", "а", "у", "ом", "е"].some((ending) => words.includes(` ${key}${ending} `));
+  }
+
+  function isProcessContextRow(system, name) {
+    const key = nameWords(name);
+    return Boolean(key && processContextFamilies.has(system.family || "") &&
+      !system.vendor && !system.quantity && !system.location &&
+      (!system.model || nameWords(system.model) === key) &&
+      (nameWords(system.process || "") === key || (system.model && nameWords(system.model) === key)));
+  }
+
+  function groupBusinessDependencies(systems, value, statements) {
+    const scope = systems.filter(({ family }) => equipmentFamilies.has(family));
+    if (!scope.length) return { systems };
+    const namedProcess = /^(?:критичн[а-я]+\s+(?:бизнес[- ]?)?(?:система|процесс|сервис)|зависимый процесс|бизнес[- ](?:система|процесс))\s*(?:[-–—:]\s*)?([^,.!?:;]{2,100})/iu;
+    const statedNames = statements.map((text) => namedProcess.exec(text)?.[1]?.trim()).filter(Boolean);
+    const modelName = valueOf("process", value.businessProcess);
+    const sources = [...statedNames, modelName, ...systems.map(({ process }) => process)].filter(Boolean);
+    const names = new Map(sources.filter((name) => statements.some((text) => mentionsProcess(text, name)))
+      .map((name) => [nameWords(name), name]));
+    const separateWork = [...names.values()].filter((name) =>
+      statements.some((text) => standaloneWork.test(text) && mentionsProcess(text, name)));
+    const references = [...names.values()].filter((name) => !separateWork.includes(name));
+    const contextNames = [...statedNames, modelName, ...references.filter((name) =>
+      systems.some((system) => isProcessContextRow(system, name)))].filter(Boolean).map(nameWords);
+    if (!contextNames.some((name) => names.has(name))) return { systems };
+    const processConflict = names.size !== 1 || systems.some(({ process }) => process && !names.has(nameWords(process))) ||
+      statements.some((text) => /разные процессы|не связан[а-я]* с|оборудование для других|к нему не относятся|к ним не относятся/iu.test(text));
+    const commonProcess = processConflict ? undefined : names.values().next().value;
+    const assets = systems.filter((system) => !references.some((name) => isProcessContextRow(system, name)));
+    if (commonProcess) {
+      for (const asset of scope) asset.process ||= commonProcess;
+    }
+    return {
+      systems: assets, references, commonProcess,
+      clarifyProcess: !commonProcess && assets.length < systems.length && scope.some((asset) => !asset.process),
+    };
+  }
+
+  function parseProposalIntake(raw, messages = [], { maxSystems = 8 } = {}) {
     const value = typeof raw === "string" ? JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i, "")
       .replace(/\s*\x60{3}$/, "")) : raw;
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("Invalid proposal data");
     const statements = userStatements(messages);
     const outages = statements.map(processFromOutage).filter(Boolean);
-    const candidates = (Array.isArray(value.systems) ? value.systems : []).slice(0, 8);
+    const candidates = (Array.isArray(value.systems) ? value.systems : []).slice(0, maxSystems);
     const systems = candidates.map((source) => {
       const system = fields(source, ["family", "vendor", "model", "quantity", "location", "process", "impact", "severity", "fallback", "contract", "work"]);
       if (system.family || system.model || system.process || system.impact) {
@@ -161,29 +213,33 @@
       }
       return null;
     }).filter(Boolean);
-    const info = fields(value, ["customer", "scopeNote"]);
+    const info = fields(value, ["customer", "scopeNote", "monitoring", "monitoringDetails"]);
     if (info.customer && !isNamedCustomer(info.customer, statements)) delete info.customer;
     if (systems.length === 1 && !systems[0].location) {
       const location = singleStatedSite(statements, systems[0]);
       if (location) systems[0].location = location;
     }
+    const grouped = groupBusinessDependencies(systems, value, statements);
     const variants = (Array.isArray(value.variants) ? value.variants : []).slice(0, 4).map((variant) => ({
       ...fields(variant, ["name", "type", "organization", "source"]),
       costs: fields(variant?.costs, Object.keys(costs), true),
     })).filter(({ name, type }) => name || type);
     const questions = (Array.isArray(value.questions) ? value.questions : []).slice(0, 8)
       .filter((item) => typeof item === "string" && item.trim()).map((item) => item.trim().slice(0, 300));
+    if (grouped.clarifyProcess) questions.unshift("Какие бизнес-процессы зависят от каждой группы оборудования?");
     return {
       info,
-      systems,
+      systems: grouped.systems,
+      ...(grouped.references?.length ? { processReferences: grouped.references } : {}),
+      ...(grouped.commonProcess ? { commonProcess: grouped.commonProcess } : {}),
       sla: fields(value.sla, ["window", "reaction", "arrival", "recovery", "dataLoss"]),
       economy: fields(value.economy, ["months", "downtimeRate", "downtimeScope", "rateSource"]),
       variants,
-      questions: [...new Set(questions)],
+      questions: [...new Set(questions)].slice(0, 8),
     };
   }
 
-  const result = { parseProposalIntake, labels, costs };
+  const result = { parseProposalIntake, labels, costs, isProcessContextRow };
   if (typeof module !== "undefined" && module.exports) module.exports = result;
   else root.ServicePilotIntake = result;
 })(globalThis);

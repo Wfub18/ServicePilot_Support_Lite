@@ -94,3 +94,51 @@ test("keeps names explicitly stated as customer or project and does not infer a 
     [user("В офисе прошла встреча. Нам нужна поддержка HPE 3PAR 8400.")]);
   assert.equal(unrelated.systems[0].location, undefined);
 });
+
+const billing = { family: "database", process: "биллинг", severity: "stop", impact: "Бизнес-критичная система" };
+const inventory = [
+  { family: "compute", quantity: 20 }, { family: "network", quantity: 10 }, { family: "storage", quantity: 2 },
+];
+const billingMessages = [
+  user("Поддержка 24/7 для всей ИТ-функции. Критичная система — биллинг. Реакция 30 минут. Гарантированное восстановление за два часа."),
+  user("Нужен мониторинг на 20 серверах, 10 сетевых устройствах и двух СХД."),
+];
+
+test("a named billing process links the three equipment groups and eliminates duplicate context rows", () => {
+  const result = parseProposalIntake({
+    systems: [billing, { ...billing, model: "Биллинг", impact: "Нужно восстановление за два часа" }, ...inventory],
+    sla: { window: "24/7", reaction: 30, recovery: 2 },
+  }, billingMessages);
+  assert.deepEqual(result.systems, inventory.map((item) => ({ ...item, process: "биллинг" })));
+  assert.deepEqual(result.processReferences, ["биллинг"]);
+  assert.equal(result.commonProcess, "биллинг");
+  assert.deepEqual(result.sla, { window: "24/7", reaction: 30, recovery: 2 });
+});
+
+test("supports a shared process in the corrected model response without reintroducing a logical row", () => {
+  const result = parseProposalIntake({ businessProcess: "Биллинг", systems: inventory }, billingMessages);
+  assert.deepEqual(result.systems, inventory.map((item) => ({ ...item, process: "Биллинг" })));
+  assert.equal(result.commonProcess, "Биллинг");
+});
+
+test("keeps explicitly contracted application work and named database products as separate items", () => {
+  const billingApp = { ...billing, model: "биллинг", work: "Прикладное сопровождение" };
+  const postgres = { family: "database", model: "PostgreSQL", process: "биллинг" };
+  const result = parseProposalIntake({ systems: [billingApp, postgres, ...inventory] },
+    [...billingMessages, user("Нужно отдельное прикладное сопровождение биллинга.")]);
+  assert.ok(result.systems.some(({ model }) => model === "биллинг"));
+  assert.ok(result.systems.some(({ model }) => model === "PostgreSQL"));
+  assert.equal(result.systems.length, 5);
+});
+
+test("does not assume common dependencies with several business processes or an explicit split", () => {
+  const systems = [billing, { ...inventory[0], process: "биллинг" }, inventory[1], { ...inventory[2], process: "отгрузка" }];
+  const result = parseProposalIntake({ systems }, [...billingMessages, user("Критичный процесс — отгрузка.")]);
+  assert.equal(result.systems.length, 3);
+  assert.deepEqual(result.systems.map(({ process }) => process), ["биллинг", undefined, "отгрузка"]);
+  assert.equal(result.commonProcess, undefined);
+  assert.match(result.questions.join(" "), /зависят от каждой группы/);
+  const split = parseProposalIntake({ systems: [billing, ...inventory] },
+    [...billingMessages, user("Два массива не связаны с биллингом.")]);
+  assert.ok(split.systems.every(({ process }) => process === undefined));
+});

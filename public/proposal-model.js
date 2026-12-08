@@ -9,6 +9,7 @@
     hybrid: "Гибридная поддержка",
     contract: "Сервисный контракт",
     outsourcing: "Полный аутсорсинг",
+    baseline: "Без требуемого SLA",
   };
   const requirements = [
     { id: "window", name: "График", choices: ["Рабочие часы", "Расширенные часы", "24/7", "Смешанный график"] },
@@ -164,6 +165,7 @@
     }
     const missingSchedule = !data.targets.window?.excluded && data.targets.window?.value === "Смешанный график" && !data.scopeNote;
     const coverage = variants.map((_, option) => {
+      if (data.variants?.[option]?.type === "baseline") return "gap";
       const status = summarizeCoverage(assets, targets, option, data.sources);
       return status === "covered" && (missingSchedule || unspecified.length || !variants[option].type) ? "pending" : status;
     });

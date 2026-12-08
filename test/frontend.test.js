@@ -170,8 +170,8 @@ function assertReady(app) {
   assert.equal(app.send.attributes["aria-busy"], "false");
 }
 
-test("button is a non-submit action in the topbar; reset restores exactly one greeting", async () => {
-  assert.match(html, /<header class="topbar">[\s\S]*<button[^>]*id="new-conversation-button"[^>]*type="button"[^>]*>Новый диалог<\/button>[\s\S]*<\/header>/);
+test("button is a non-submit action in the chat navigation; reset restores exactly one greeting", async () => {
+  assert.match(html, /<div class="chat-navigation">[\s\S]*<button[^>]*id="new-conversation-button"[^>]*type="button"[^>]*>Новый диалог<\/button>[\s\S]*?<\/div>/);
   const app = setup();
   const pending = app.submit("Старый вопрос");
   app.calls[0].resolve(reply("Старый ответ"));
