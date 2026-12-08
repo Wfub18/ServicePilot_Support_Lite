@@ -3,7 +3,13 @@
     ? root.ServicePilotAdvisory
     : require("./advisory");
 
-  const optionNames = ["Текущая схема", "Целевая поддержка"];
+  const optionNames = ["Текущая схема", "Целевая поддержка", "Вариант 3", "Вариант 4"];
+  const supportTypes = {
+    internal: "Поддержка своими силами",
+    hybrid: "Гибридная поддержка",
+    contract: "Сервисный контракт",
+    outsourcing: "Полный аутсорсинг",
+  };
   const requirements = [
     { id: "window", name: "График", choices: ["Рабочие часы", "Расширенные часы", "24/7", "Смешанный график"] },
     { id: "reaction", name: "Реакция P1", unit: "мин" },
@@ -78,79 +84,100 @@
       return { error: "Проверьте суммы и часы. Простой одного процесса не может превышать длительность периода." };
     }
     try {
-      const result = advisory.compareTco(months, options, downtimeRate);
-      const [current, target] = result.estimates;
-      const improvement = current.total === null || target.total === null ? null : current.total - target.total;
-      return { ...result, improvement };
+      if (options.length === 2) {
+        const comparison = advisory.compareTco(months, options, downtimeRate);
+        const [current, target] = comparison.estimates;
+        const improvement = current.total === null || target.total === null ? null : current.total - target.total;
+        return { ...comparison, improvement };
+      }
+      return { estimates: options.map((option) => advisory.calculateTco(months, option, downtimeRate)) };
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       return { error: error.message };
     }
   }
 
-  function decision(coverage, costs, economy, sources) {
+  function decision(coverage, costs, comparable, variants) {
+    const named = (index) => `«${variants[index].name}»`;
     if (coverage.every((status) => status === "gap")) {
-      return { title: "Нужны другие условия поддержки", next: "Оба варианта имеют разрывы. Уточните условия у исполнителей и повторите сравнение.", tone: "warning" };
+      return { title: "Нужны другие условия поддержки", next: "Во всех вариантах есть разрывы. Согласуйте обязательные условия и повторите сравнение.", tone: "warning" };
     }
-    const evidence = economy.likeForLike && Boolean(economy.rateSource) && Boolean(economy.downtimeScope) && sources.every(Boolean) &&
-      economy.options.every(({ downtimeSource }) => Boolean(downtimeSource));
-    if (!evidence || costs.improvement == null) {
+    if (!comparable || !costs.estimates || costs.estimates.some(({ total }) => total === null)) {
       return {
         title: "Решение требует проверки исходных данных",
-        next: "Заполните затраты и источники, проверьте сопоставимость и оценку простоя. Разрывы в условиях поддержки разберите до выбора.",
+        next: "Проверьте сопоставимость, затраты и основания оценки простоя. Разрывы в условиях поддержки разберите до выбора.",
         tone: "warning",
       };
     }
-    if (costs.improvement === 0) {
-      const candidate = coverage.indexOf("covered");
-      if (candidate !== -1 && coverage[1 - candidate] !== "covered") return {
-        title: `Выбрать «${optionNames[candidate]}» по условиям поддержки`,
-        next: "По введённым оценкам итоговые затраты равны. Только у этого варианта отмечено соответствие условиям.", tone: "positive",
-      };
-      return { title: "По оценке затраты равны", next: "Используйте матрицу покрытия, чтобы решить, какой вариант лучше подходит бизнесу.", tone: "neutral" };
-    }
-
-    const cheaper = Number(costs.improvement > 0);
-    const other = 1 - cheaper;
-    if (coverage[cheaper] === "covered") {
-      return { title: `Выбрать «${optionNames[cheaper]}» по введённым данным`,
-        next: "Сверьте источники и перенесите в договор перечень систем, сроки реакции, выезда и восстановления, которые согласованы.",
-        tone: "positive" };
-    }
-    if (coverage[cheaper] === "gap") {
+    const ranked = costs.estimates.map(({ total }, index) => ({ total, index }))
+      .sort((a, b) => a.total - b.total);
+    const qualified = ranked.filter(({ index }) => coverage[index] === "covered");
+    if (qualified.length === 0) {
+      const { index } = ranked.find((option) => coverage[option.index] === "pending");
       return {
-        title: `У «${optionNames[cheaper]}» ниже расчётные затраты, но есть обязательный разрыв`,
-        next: coverage[other] === "covered"
-          ? `Сравните доплату за «${optionNames[other]}» с ценой устранения разрыва. Этот вариант проходит сверку условий.`
-          : `Запросите условия по «${optionNames[other]}» или переработайте объём работ.`,
-        tone: "warning",
+        title: `Сначала проверьте ${named(index)}`,
+        next: "Это самый дешёвый из вариантов, которые ещё могут пройти сверку. Подтвердите открытые условия и прогноз простоя.",
+        tone: "neutral", candidate: index,
+        benchmark: ranked.find((option) => option.index !== index).index,
       };
     }
+    const [best, second] = qualified;
+    if (second && best.total === second.total) {
+      const tied = qualified.filter(({ total }) => total === best.total).map(({ index }) => named(index));
+      return {
+        title: "Несколько вариантов подходят по SLA и стоят одинаково",
+        next: `По введённым данным равны ${tied.join(", ")}. Проверьте условия исполнения и источники затрат перед выбором.`,
+        tone: "neutral", candidate: best.index, benchmark: second.index,
+      };
+    }
+    const choice = best.index;
+    const excludedCheaper = ranked.filter(({ total, index }) => total < best.total && coverage[index] !== "covered");
+    const caveats = excludedCheaper.map(({ index }) => ({
+      index, name: variants[index].name, status: coverage[index],
+    }));
     return {
-      title: `Проверить «${optionNames[cheaper]}» в первую очередь`,
-      next: "Этот вариант дешевле по расчёту. Сверьте отмеченные пункты с исполнителем и проверьте допущение о простое.",
-      tone: "neutral",
+      title: `Рекомендуется ${named(choice)}`,
+      next: "Закрепите перечень систем, сроки и зоны ответственности в договоре или внутреннем регламенте.",
+      tone: "positive", choice, caveats,
+      benchmark: second?.index ?? ranked.find(({ index }) => index !== choice).index,
     };
   }
 
   function buildProposal(data) {
     const assets = data.items.map((item) => planAsset(item, item.statuses));
-    const targets = requirements.flatMap((requirement) => {
-      const target = data.targets[requirement.id];
-      return !target || target.value === "" || target.value === null
-        ? []
-        : [{ name: requirement.name, value: requirementText(requirement, target), statuses: target.statuses }];
+    const variants = data.economy.options.map((_, index) => {
+      const info = data.variants?.[index];
+      return {
+        name: info?.name || supportTypes[info?.type] || optionNames[index],
+        type: supportTypes[info?.type] || "",
+        organization: info?.organization || "",
+      };
     });
-    const missingSchedule = data.targets.window?.value === "Смешанный график" && !data.scopeNote;
-    const coverage = optionNames.map((_, option) => {
+    const unspecified = [];
+    const excluded = [];
+    const targets = [];
+    for (const requirement of requirements) {
+      const target = data.targets[requirement.id];
+      if (target?.excluded) excluded.push(requirement.name);
+      else if (target?.value == null || target.value === "") unspecified.push(requirement.name);
+      else targets.push({ name: requirement.name, value: requirementText(requirement, target), statuses: target.statuses });
+    }
+    const missingSchedule = !data.targets.window?.excluded && data.targets.window?.value === "Смешанный график" && !data.scopeNote;
+    const coverage = variants.map((_, option) => {
       const status = summarizeCoverage(assets, targets, option, data.sources);
-      return status === "covered" && missingSchedule ? "pending" : status;
+      return status === "covered" && (missingSchedule || unspecified.length || !variants[option].type) ? "pending" : status;
     });
     const costs = modelCosts(data.economy);
-    return { assets, targets, coverage, costs, decision: decision(coverage, costs, data.economy, data.sources) };
+    const { economy, sources } = data;
+    const comparable = economy.likeForLike && Boolean(economy.rateSource) && Boolean(economy.downtimeScope) &&
+      sources.every(Boolean) && economy.options.every(({ downtimeSource }) => Boolean(downtimeSource));
+    return {
+      assets, targets, unspecified, excluded, coverage, costs, variants, comparable,
+      decision: decision(coverage, costs, comparable, variants),
+    };
   }
 
-  const model = { assetTitle, buildProposal, coverageLabels, optionNames, requirements, severityLabels };
+  const model = { assetTitle, buildProposal, coverageLabels, optionNames, requirements, severityLabels, supportTypes };
   if (typeof module !== "undefined" && module.exports) module.exports = model;
   else root.ServicePilotProposal = model;
 })(globalThis);

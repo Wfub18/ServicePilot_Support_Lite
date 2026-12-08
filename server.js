@@ -28,6 +28,7 @@ const STATIC_FILES = new Map([
   ["/advisory.js", ["advisory.js", "text/javascript; charset=utf-8"]],
   ["/catalog.js", ["catalog.js", "text/javascript; charset=utf-8"]],
   ["/catalog-view.js", ["catalog-view.js", "text/javascript; charset=utf-8"]],
+  ["/equipment-reference.js", ["equipment-reference.js", "text/javascript; charset=utf-8"]],
   ["/proposal.css", ["proposal.css", "text/css; charset=utf-8"]],
   ["/proposal-model.js", ["proposal-model.js", "text/javascript; charset=utf-8"]],
   ["/proposal.js", ["proposal.js", "text/javascript; charset=utf-8"]],

@@ -1,8 +1,17 @@
 (function () {
   const {
-    assetTitle, buildProposal, coverageLabels, optionNames, requirements, severityLabels,
+    assetTitle, buildProposal, coverageLabels, optionNames, requirements, severityLabels, supportTypes,
   } = globalThis.ServicePilotProposal;
   const { equipment } = globalThis.ServicePilotAdvisory.knowledge;
+  const equipmentReference = globalThis.ServicePilotEquipmentReference;
+  const manualEntry = "Другое — ввести вручную";
+  const termsHelp = {
+    window: "Часы, в которые можно открыть обращение и получить реакцию. Для смешанного графика опишите часы по группам систем.",
+    reaction: "P1 — критический инцидент. Время реакции показывает, когда поддержка начнёт обработку, и измеряется отдельно от выезда или восстановления.",
+    arrival: "Срок прибытия инженера после согласованного момента отсчёта. Уточните адрес, часы доступности и допуск.",
+    recovery: "RTO — допустимое время до восстановления работы бизнес-процесса. Например, отгрузка должна снова работать через 4 часа.",
+    dataLoss: "RPO — сколько данных по времени допустимо потерять. Например, 1 час означает, что должны восстановиться данные не старше часа до сбоя.",
+  };
   const form = document.querySelector("#proposal-form");
   const assetList = form.querySelector("#proposal-assets");
   const coverageList = form.querySelector("#proposal-asset-coverage");
@@ -20,9 +29,9 @@
   const contractLabels = { active: "Действует", ending: "Скоро заканчивается", expired: "Закончился", unknown: "Уточняется" };
   const costFields = [
     { name: "contract", label: "Договоры и подписки, ₽/мес." },
-    { name: "operations", label: "Внутренняя эксплуатация, ₽/мес." },
-    { name: "oneTime", label: "Внедрение и закупки, ₽ за период" },
-    { name: "repairs", label: "Ремонт, детали и выезды вне договора, ₽ за период" },
+    { name: "operations", label: "Внутренняя эксплуатация, ₽/мес.", hint: "Учтите работу инженера, его подмену и регулярные расходы на содержание запаса." },
+    { name: "oneTime", label: "Внедрение и закупки, ₽ за период", hint: "Например, закупка первоначального запаса деталей." },
+    { name: "repairs", label: "Ремонт, детали и выезды вне договора, ₽ за период", hint: "Включите разовые заявки и пополнение запаса. Проверьте, где эти расходы уже учтены." },
     { name: "downtimeHours", label: "Простой процесса, ч за период", hint: "Оцените часы, когда процесс теряет работоспособность. Одновременный простой зависимых систем считайте один раз." },
     { name: "downtimeSource", label: "Основание оценки простоя", hint: "Для текущей схемы подойдут данные инцидентов, для целевой — испытания, статистика или явно указанное допущение." },
   ];
@@ -41,6 +50,7 @@
   let step = 0;
   let example = false;
   let dirty = false;
+  let equipmentListSequence = 0;
   const rows = new Map();
 
   function element(tag, text = "", className) {
@@ -55,6 +65,12 @@
     if (hint) label.append(element("small", hint));
     label.append(control);
     return label;
+  }
+
+  function disclose(label, detail) {
+    const details = element("details", "", "proposal-disclosure");
+    details.append(element("summary", label), element("p", detail));
+    return details;
   }
 
   function control(name, type, attributes = {}) {
@@ -79,11 +95,25 @@
     return { layout, selects };
   }
 
-  const sources = optionNames.map((name, index) => {
-    const input = control(`source${index}`, "text", { maxLength: 400 });
-    form.querySelector("#proposal-sources").append(field(`Источник условий и цены · ${name}`, input,
-      "Например, договор и смета с датой. Если это допущение, укажите его явно, а соответствие оставьте на подтверждении."));
-    return input;
+  const variantFields = optionNames.map((name, index) => {
+    const group = element("fieldset", "", "proposal-subcard");
+    const type = element("select");
+    type.name = `variantType${index}`;
+    type.add(new Option("Выберите модель", ""));
+    for (const [value, label] of Object.entries(supportTypes)) type.add(new Option(label, value));
+    const title = control(`variantName${index}`, "text", { maxLength: 100, placeholder: name });
+    const organization = element("textarea");
+    Object.assign(organization, { name: `variantWork${index}`, rows: 2, maxLength: 500 });
+    const source = control(`source${index}`, "text", { maxLength: 400 });
+    group.append(
+      element("legend", name),
+      field("Модель поддержки", type, "Выберите, кто выполняет работы: внутренняя команда, команда с подрядчиком, поставщик по договору или внешний оператор."),
+      field("Название варианта", title, "Например, «Договор 24/7 для склада». Это название появится в рекомендации."),
+      field("Как организована поддержка", organization, "Укажите, кто отвечает за восстановление, где лежат запчасти и когда подключается подрядчик."),
+      field("Источник условий и цены", source, "Укажите договор, смету или внутренний регламент. Отметьте допущения явно."),
+    );
+    form.querySelector("#proposal-sources").append(group);
+    return { group, type, title, organization, source };
   });
 
   const targetFields = requirements.map((requirement) => {
@@ -97,9 +127,12 @@
     }
     const statuses = statusControls(name);
     statuses.layout.classList.add("proposal-requirement-status");
-    group.append(element("legend", name), field(unit ? `Максимум, ${unit}` : "Требуемый режим", input), statuses.layout);
+    const excluded = control(`${id}Excluded`, "checkbox");
+    const excludedLabel = element("label", "", "proposal-check");
+    excludedLabel.append(excluded, element("span", "Условие не требуется в этом сценарии"));
+    group.append(element("legend", name), disclose(`Что означает «${name}»?`, termsHelp[id]), field(unit ? `Максимум, ${unit}` : "Требуемый режим", input), excludedLabel, statuses.layout);
     requirementsList.append(group);
-    return { id, input, statuses };
+    return { id, input, statuses, excluded };
   });
 
   const costOptions = optionNames.map((name, index) => {
@@ -114,14 +147,35 @@
       return [key, input];
     }));
     form.querySelector("#proposal-cost-options").append(group);
-    return inputs;
+    return { group, inputs };
   });
+
+  function activeVariants() {
+    return Number(form.elements.variantCount.value);
+  }
+
+  function variantName({ title, type }, index) {
+    return title.value.trim() || supportTypes[type.value] || optionNames[index];
+  }
+
+  function visibleStatuses({ selects }) {
+    return selects.slice(0, activeVariants()).map((select) => select.value);
+  }
+
+  function updateStatusControls({ selects }, names, label) {
+    selects.forEach((select, index) => {
+      select.closest("label").hidden = index >= names.length;
+      const name = names[index] || optionNames[index];
+      select.setAttribute("aria-label", `${label} · ${name}`);
+      select.closest("label").firstChild.textContent = name;
+    });
+  }
 
   function readAsset(asset, { statuses, workInput }) {
     const values = Object.fromEntries(Array.from(asset.elements)
       .filter(({ name }) => name).map((input) => [input.name, input.value.trim()]));
     values.quantity = readNumber(asset.elements.quantity);
-    values.statuses = statuses.selects.map((select) => select.value);
+    values.statuses = visibleStatuses(statuses);
     values.work = workInput.value.trim();
     return values;
   }
@@ -136,9 +190,10 @@
   }
 
   function readTargets() {
-    return Object.fromEntries(targetFields.map(({ id, input, statuses }) => [id, {
+    return Object.fromEntries(targetFields.map(({ id, input, statuses, excluded }) => [id, {
+      excluded: excluded.checked,
       value: input.type === "number" ? readNumber(input) : input.value,
-      statuses: statuses.selects.map((select) => select.value),
+      statuses: visibleStatuses(statuses),
     }]));
   }
 
@@ -146,7 +201,12 @@
     return {
       items: readItems(),
       targets: readTargets(),
-      sources: sources.map((input) => input.value.trim()),
+      sources: variantFields.slice(0, activeVariants()).map(({ source }) => source.value.trim()),
+      variants: variantFields.slice(0, activeVariants()).map((variant, index) => ({
+        name: variantName(variant, index),
+        type: variant.type.value,
+        organization: variant.organization.value.trim(),
+      })),
       scopeNote: form.elements.scopeNote.value.trim(),
       customer: form.elements.customer.value.trim(),
       economy: {
@@ -155,10 +215,46 @@
         rateSource: form.elements.rateSource.value.trim(),
         downtimeScope: form.elements.downtimeScope.value.trim(),
         likeForLike: form.elements.likeForLike.checked,
-        options: costOptions.map((option) => Object.fromEntries(Array.from(option, ([key, input]) =>
+        options: costOptions.slice(0, activeVariants()).map(({ inputs }) => Object.fromEntries(Array.from(inputs, ([key, input]) =>
           [key, input.type === "number" ? readNumber(input) : input.value.trim()]))),
       },
     };
+  }
+
+  function attachEquipmentLists(asset) {
+    const { family, vendor, model } = asset.elements;
+    const vendors = asset.querySelector("[data-equipment-vendors]");
+    const models = asset.querySelector("[data-equipment-models]");
+    const number = ++equipmentListSequence;
+    vendors.id = `proposal-vendors-${number}`;
+    models.id = `proposal-models-${number}`;
+    vendor.setAttribute("list", vendors.id);
+    model.setAttribute("list", models.id);
+    const hint = asset.querySelector("[data-equipment-hint]");
+    hint.id = `proposal-equipment-hint-${number}`;
+    for (const input of [vendor, model]) input.setAttribute("aria-describedby", hint.id);
+
+    function refreshLists() {
+      const group = equipmentReference[family.value] || {};
+      const matchingVendor = Object.keys(group).find((name) =>
+        name.toLowerCase() === vendor.value.trim().toLowerCase());
+      const suggestedModels = matchingVendor ? group[matchingVendor] :
+        vendor.value.trim() ? [] : [...new Set(Object.values(group).flat())];
+      vendors.replaceChildren(...[...Object.keys(group), manualEntry].map((name) => new Option(name, name)));
+      models.replaceChildren(...[...suggestedModels, manualEntry].map((name) => new Option(name, name)));
+      hint.textContent = Object.keys(group).length
+        ? "Начните вводить название или выберите подсказку. Своё значение можно ввести вручную."
+        : "Подсказки появятся после выбора группы. Для другого оборудования введите название вручную.";
+    }
+
+    family.addEventListener("input", refreshLists);
+    for (const input of [vendor, model]) {
+      input.addEventListener("input", () => {
+        if (input.value === manualEntry) input.value = "";
+        if (input === vendor) refreshLists();
+      });
+    }
+    refreshLists();
   }
 
   function addAsset(values = {}, coverage = []) {
@@ -168,6 +264,7 @@
     for (const [key, value] of Object.entries(values)) {
       if (key !== "work") asset.elements[key].value = value ?? "";
     }
+    attachEquipmentLists(asset);
     const remove = asset.querySelector("[data-remove-asset]");
     const review = element("fieldset", "", "proposal-subcard");
     const reviewTitle = element("legend");
@@ -195,6 +292,14 @@
   }
 
   function updateOverview() {
+    const names = variantFields.slice(0, activeVariants()).map(variantName);
+    variantFields.forEach(({ group }, index) => {
+      group.hidden = group.disabled = index >= names.length;
+    });
+    costOptions.forEach(({ group }, index) => {
+      group.hidden = group.disabled = index >= names.length;
+      group.querySelector("legend").textContent = names[index] || optionNames[index];
+    });
     let count = 0;
     for (const [asset, row] of rows) {
       count++;
@@ -207,22 +312,36 @@
       row.review.hidden = !hasAsset(item);
       row.reviewTitle.textContent = `Система ${count} · ${assetTitle(item)}`;
       row.reviewHint.textContent = group?.advice || "Укажите тип на первом шаге, чтобы получить подсказку по работам.";
-      row.statuses.selects.forEach((select, option) =>
-        select.setAttribute("aria-label", `Система ${count} · ${optionNames[option]}`));
+      updateStatusControls(row.statuses, names, `Система ${count}`);
     }
     const items = readItems();
     form.querySelector("#proposal-no-coverage").hidden = items.length > 0;
     const targets = readTargets();
-    for (const { id, statuses } of targetFields) {
-      const { value } = targets[id];
-      statuses.layout.hidden = value === null || value === "";
+    for (const { id, input, statuses } of targetFields) {
+      const { value, excluded } = targets[id];
+      input.disabled = excluded;
+      updateStatusControls(statuses, names, input.closest("fieldset").querySelector("legend").textContent);
+      statuses.layout.hidden = excluded || value === null || value === "";
     }
     const overview = form.querySelectorAll("#proposal-overview dd");
     overview[0].textContent = items.length;
     overview[1].textContent = items.filter(({ severity }) => severity === "stop").length;
-    overview[2].textContent = Object.values(targets).filter(({ value }) => value !== null && value !== "").length;
+    overview[2].textContent = Object.values(targets).filter(({ value, excluded }) => !excluded && value !== null && value !== "").length;
     form.querySelector("#proposal-mode").textContent = example ? "Учебный пример · условные данные" : "Свой сценарий";
     form.querySelector("#proposal-tip").textContent = tips[step];
+    const draft = readProposal();
+    const model = buildProposal(draft);
+    const estimates = model.costs.estimates || [];
+    const marks = [
+      items.length ? `${items.length} в списке` : "Добавьте систему",
+      model.coverage.every((value) => value !== "pending") ? "Есть оценка SLA" : "Требует сверки",
+      model.comparable && estimates.length && estimates.every(({ total }) => total !== null)
+        ? "Расчёт готов" : "Нужны данные",
+      items.length ? "Доступен черновик" : "Пока пусто",
+    ];
+    steps.forEach((button, index) => {
+      button.querySelector("small").textContent = marks[index];
+    });
   }
 
   function section(title) {
@@ -230,6 +349,12 @@
     card.append(element("h4", title));
     report.append(card);
     return card;
+  }
+
+  function labelledReason(label, value) {
+    const paragraph = element("p");
+    paragraph.append(element("b", label), ` — ${value}`);
+    return paragraph;
   }
 
   function status(value) {
@@ -240,6 +365,7 @@
 
   function table(heading, rows) {
     const node = element("table");
+    if (heading.length > 3) node.className = "proposal-wide-table";
     const header = node.createTHead().insertRow();
     for (const label of heading) {
       const cell = element("th", label);
@@ -257,7 +383,13 @@
         cell.append(value instanceof Node ? value : String(value));
       }
     }
-    return node;
+    if (heading.length <= 3) return node;
+    const scroll = element("div", "", "proposal-table-scroll");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", `Сравнение вариантов · ${heading[0]}`);
+    scroll.append(node);
+    return scroll;
   }
 
   function list(values) {
@@ -275,15 +407,20 @@
     return value > 0 && value < 0.01 ? "Менее 0,01 ч" : `${numbers.format(value)} ч`;
   }
 
-  function renderMetrics({ estimates, breakEvenHours, improvement }) {
+  function compareAmount(value, reference) {
+    const difference = value - reference;
+    return difference === 0 ? "столько же" : `на ${rubles(Math.abs(difference))} ${difference > 0 ? "выше" : "ниже"}`;
+  }
+
+  function renderMetrics({ estimates, breakEvenHours, improvement }, comparable) {
     const metrics = element("div", "", "proposal-metrics");
     const directDelta = estimates[1].direct - estimates[0].direct;
     const metricsData = [
       [rubles(Math.abs(directDelta)), directDelta > 0 ? "Доплата за целевую поддержку" :
         directDelta < 0 ? "Снижение прямых затрат в целевой схеме" : "Разница прямых затрат"],
       [breakEvenHours === null && directDelta === 0 ? "Не нужен" : hours(breakEvenHours), "Порог окупаемости"],
-      [rubles(improvement === null ? null : Math.abs(improvement)), improvement > 0 ? "Расчётная экономия" :
-        improvement < 0 ? "Целевая схема дороже" : "Разница с учётом простоя"],
+      [rubles(improvement === null ? null : Math.abs(improvement)), comparable
+        ? "Разница итоговых затрат" : "Предварительная разница"],
     ];
     for (const [value, label] of metricsData) {
       const metric = element("div", "", "proposal-metric");
@@ -293,10 +430,10 @@
     return metrics;
   }
 
-  function renderCosts(data, costs) {
+  function renderCosts(data, costs, names) {
     const { months, downtimeRate, options, likeForLike, rateSource, downtimeScope } = data.economy;
     const card = section(`Экономика за ${months ?? "неуказанный период"} мес.`);
-    const labels = ["Показатель", ...optionNames];
+    const labels = ["Показатель", ...names];
     card.append(element("p", `Объём оценки простоя: ${downtimeScope || "требует уточнения"}.`));
     if (costs.error) card.append(element("p", costs.error, "proposal-sample-mark"));
     const assumptions = costFields.map(({ name, label }) => [label, ...options.map((option) => {
@@ -310,16 +447,16 @@
         ["Оценка потерь от простоя", ...estimates.map(({ downtime }) => rubles(downtime))],
         ["Итого с простоем", ...estimates.map(({ total }) => rubles(total))],
       ]));
-      if (breakEvenHours !== null) {
-        card.append(element("p", `«${optionNames[higherCost]}» должна сократить простой за этот период примерно на ${hours(breakEvenHours).toLowerCase()}, чтобы покрыть разницу прямых затрат.`));
-      } else if (higherCost !== null && downtimeRate === 0) {
+      if (breakEvenHours != null) {
+        card.append(element("p", `Для окупаемости варианта «${names[higherCost]}» нужно сократить простой примерно на ${hours(breakEvenHours).toLowerCase()} за этот период.`));
+      } else if (higherCost != null && downtimeRate === 0) {
         card.append(element("p", "При нулевой оценке потерь сокращение простоя не окупит доплату."));
       }
-      if (options.every(({ downtimeHours }) => downtimeHours !== null)) {
+      if (options.length === 2 && options.every(({ downtimeHours }) => downtimeHours !== null)) {
         const reduction = options[0].downtimeHours - options[1].downtimeHours;
         const change = reduction > 0 ? `сокращение на ${hours(reduction)}` : reduction < 0 ? `рост на ${hours(-reduction)}` : "одинаковая длительность";
         card.append(element("p", `Изменение простоя в целевой схеме по допущениям: ${change}.`));
-        if (breakEvenHours !== null) {
+        if (breakEvenHours != null) {
           const higher = options[higherCost].downtimeHours;
           const lower = options[1 - higherCost].downtimeHours;
           const buffer = lower - higher - breakEvenHours;
@@ -338,7 +475,8 @@
 
   function renderReport() {
     const data = readProposal();
-    const { assets, targets, coverage, costs, decision } = buildProposal(data);
+    const { assets, targets, coverage, costs, decision, variants, comparable, unspecified, excluded } = buildProposal(data);
+    const names = variants.map(({ name }) => name);
     summary.replaceChildren();
     report.replaceChildren();
     exportTools.hidden = !assets.length;
@@ -350,28 +488,72 @@
     if (example) summary.append(element("p", "Учебный пример. Инфраструктура, цены, покрытие и простой условны.", "proposal-sample-mark"));
     const verdict = element("div", "", "proposal-verdict");
     verdict.dataset.tone = decision.tone;
-    verdict.append(element("h4", decision.title), element("p", decision.next));
+    verdict.append(element("h4", decision.title));
+    const option = decision.choice ?? decision.candidate;
+    if (option !== undefined) {
+      const { organization, type } = variants[option];
+      if (type && type !== names[option]) verdict.append(labelledReason("Модель", type));
+      if (organization) verdict.append(element("p", organization));
+      const chosen = costs.estimates[option];
+      const benchmark = costs.estimates[decision.benchmark];
+      const delta = benchmark.total - chosen.total;
+      const comparison = delta === 0 ? "Итоговые затраты равны." :
+        `На ${rubles(Math.abs(delta))} ${delta > 0 ? "дешевле" : "дороже"} варианта «${names[decision.benchmark]}».`;
+      verdict.append(labelledReason("Экономика", `${rubles(chosen.total)} с учётом простоя за ${data.economy.months} мес. ${comparison} Прямые затраты ${compareAmount(chosen.direct, benchmark.direct)}, потери от простоя ${compareAmount(chosen.downtime, benchmark.downtime)}.`));
+      const met = targets.filter(({ statuses }) => statuses[option] === "covered")
+        .map(({ name, value }) => `${name.toLowerCase()} ${value}`);
+      const qualification = decision.choice === undefined ? "По введённым данным подтверждены" : "Подтверждены покрытие и условия";
+      verdict.append(labelledReason("SLA", met.length ? `${qualification}: ${met.join(", ")}.` : "Условия поддержки требуют подтверждения."));
+      for (const caveat of decision.caveats || []) {
+        const gaps = [...assets.filter(({ statuses }) => statuses[caveat.index] === "gap").map(({ title }) => title),
+          ...targets.filter(({ statuses }) => statuses[caveat.index] === "gap").map(({ name }) => name)];
+        const reason = caveat.status === "gap" ? `разрыв по обязательным условиям: ${gaps.join(", ")}` : "условия требуют подтверждения";
+        const saving = chosen.total - costs.estimates[caveat.index].total;
+        verdict.append(labelledReason(`«${caveat.name}»`, `затраты ниже на ${rubles(saving)}. ${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`));
+      }
+    } else {
+      const confirmedTotals = costs.estimates?.every(({ total }) => total !== null);
+      const note = !confirmedTotals ? "Для итогового сравнения нужны прямые затраты и оценка потерь от простоя по каждому варианту."
+        : comparable ? "Расчёт затрат доступен ниже. Выбор зависит от устранения разрывов по SLA."
+          : "Итоговая разница предварительная. Проверьте сопоставимость и источники.";
+      verdict.append(labelledReason("Экономика", note));
+    }
+    verdict.append(labelledReason("Следующий шаг", decision.next));
     const processes = [...new Set(assets.filter(({ item }) => item.severity === "stop")
       .map(({ item }) => item.process).filter(Boolean))];
     if (processes.length) verdict.append(element("p", `Под риском: ${processes.join(", ")}.`));
-    const open = [...assets.map(({ title, statuses }) => ({ title, statuses })),
-      ...targets.map(({ name, statuses }) => ({ title: name, statuses }))]
-      .filter(({ statuses }) => statuses[1] !== "covered");
-    if (open.length && open.length <= 6) {
-      verdict.append(element("p", `Проверить для целевой схемы: ${open.map(({ title }) => title).join(", ")}.`));
+    const check = decision.candidate ?? (decision.choice === undefined ? 1 : undefined);
+    if (check !== undefined) {
+      const open = [
+        ...assets.filter(({ statuses }) => statuses[check] !== "covered").map(({ title }) => title),
+        ...targets.filter(({ statuses }) => statuses[check] !== "covered").map(({ name }) => name),
+        ...unspecified,
+        ...(!variants[check].type ? ["модель поддержки"] : []),
+      ];
+      if (open.length) {
+        const points = open.length > 6 ? `${open.slice(0, 6).join(", ")} и ещё ${open.length - 6}` : open.join(", ");
+        verdict.append(labelledReason("Уточнить", points));
+      }
     }
     summary.append(verdict);
-    if (costs.estimates) summary.append(renderMetrics(costs));
+    if (costs.estimates?.length === 2) summary.append(renderMetrics(costs, comparable));
     const matrix = section("Покрытие и обязательные условия");
-    matrix.append(table(["Система или требование", ...optionNames], [
+    matrix.append(table(["Система или требование", ...names], [
       ["Общая оценка", ...coverage.map(status)],
       ...assets.map(({ title, statuses, zone }, index) => [`${index + 1}. ${title} · ${zone}`, ...statuses.map(status)]),
       ...targets.map(({ name, value, statuses }) => [`${name} · ${value}`, ...statuses.map(status)]),
+      ...unspecified.map((name) => [name, ...names.map(() => "Нужно уточнить")]),
+      ...excluded.map((name) => [name, ...names.map(() => "Не требуется")]),
     ]));
     if (!targets.length) matrix.append(element("p", "Обязательные требования к критичному контуру пока не заданы."));
-    matrix.append(list(data.sources.map((source, index) => `${optionNames[index]} · источник условий и цены: ${source || "требует уточнения"}.`)));
+    if (names.length > 2) matrix.append(element("p", "На узком экране таблицу можно прокручивать по горизонтали.", "proposal-help proposal-scroll-hint"));
+    variants.forEach(({ name, type, organization }, index) => {
+      if (type && type !== name) matrix.append(labelledReason(name, type));
+      if (organization) matrix.append(labelledReason(name, organization));
+      matrix.append(labelledReason(`Источник · ${name}`, data.sources[index] || "Требует уточнения"));
+    });
     if (data.scopeNote) matrix.append(element("p", data.scopeNote));
-    renderCosts(data, costs);
+    renderCosts(data, costs, names);
 
     const services = section("Рекомендуемые работы и вопросы по системам");
     for (const [index, { title, group, zone, measures, questions, item }] of assets.entries()) {
@@ -423,7 +605,7 @@
 
   function reset() {
     form.reset();
-    for (const input of sources) input.value = "";
+    form.querySelector("#proposal-file-status").hidden = true;
     assetList.replaceChildren();
     coverageList.replaceChildren();
     rows.clear();
@@ -434,6 +616,12 @@
     addAsset();
     dirty = false;
     example = false;
+  }
+
+  function setExampleCosts(values) {
+    values.forEach((option, index) => {
+      for (const [key, input] of costOptions[index].inputs) input.value = option[key] ?? "";
+    });
   }
 
   function loadExample() {
@@ -477,25 +665,218 @@
       statuses.selects[0].value = current;
       statuses.selects[1].value = target;
     });
-    sources[0].value = "Условный действующий договор и журнал инцидентов за 12 месяцев.";
-    sources[1].value = "Условная предварительная смета. Покрытие СХД, прибытие и восстановление ожидают подтверждения.";
+    variantFields[0].type.value = "contract";
+    variantFields[0].title.value = optionNames[0];
+    variantFields[0].source.value = "Условный действующий договор и журнал инцидентов за 12 месяцев.";
+    variantFields[1].type.value = "contract";
+    variantFields[1].title.value = optionNames[1];
+    variantFields[1].source.value = "Условная предварительная смета. Покрытие СХД, прибытие и восстановление ожидают подтверждения.";
     const costValues = [
       { contract: 60000, operations: 30000, oneTime: 0, repairs: 120000, downtimeHours: 30, downtimeSource: "Учебный журнал: 30 ч простоя отгрузки за 12 месяцев." },
       { contract: 80000, operations: 35000, oneTime: 60000, repairs: 50000, downtimeHours: 8, downtimeSource: "Допущение после внедрения резерва. Проверить пробным переключением." },
     ];
-    costOptions.forEach((inputs, index) => {
-      for (const [key, input] of inputs) input.value = costValues[index][key];
-    });
+    setExampleCosts(costValues);
     showStep(3);
   }
 
+  function loadMixedExample() {
+    if (dirty && !window.confirm("Заменить текущий черновик учебным примером?")) return;
+    reset();
+    example = true;
+    form.elements.variantCount.value = "4";
+    form.elements.customer.value = "Склад с дневной отгрузкой";
+    form.elements.scopeNote.value = "Покрытие и суммы заданы для учебного сравнения. Отгрузка работает в рабочее время. Для гибрида предусмотрены подмена инженера и договорённость с подрядчиком о разовых выездах.";
+    form.elements.downtimeRate.value = 15000;
+    form.elements.downtimeScope.value = "Комплектация и отгрузка заказов";
+    form.elements.rateSource.value = "Учебная оценка: потерянная маржа и срочная переработка заказов.";
+    form.elements.likeForLike.checked = true;
+
+    assetList.replaceChildren();
+    coverageList.replaceChildren();
+    rows.clear();
+    const values = {
+      family: "compute", vendor: "HPE", model: "ProLiant DL360", quantity: 2, location: "Основной склад",
+      process: "Отгрузка заказов", severity: "stop", impact: "При отказе теряется доступ к заданиям на комплектацию.",
+      fallback: "tested", contract: "ending",
+    };
+    values.work = "Диагностика, восстановление приложения и замена дисков и блоков питания. Подмена оборудования проверена.";
+    addAsset(values, ["covered", "covered", "covered", "covered"]);
+    const definitions = [
+      { type: "contract", title: "Контракт на поддержку склада",
+        organization: "Подрядчик принимает заявки, выезжает и поставляет запасные части. Внутренний ИТ-специалист ведёт эскалацию.",
+        source: "Условная смета и перечень обязательств поставщика.", contract: 85000, operations: 10000, oneTime: 0, repairs: 60000,
+        downtimeHours: 8, downtimeSource: "Учебная оценка по истории ремонтов по контракту." },
+      { type: "hybrid", title: "Свой инженер, запас деталей и разовые заявки",
+        organization: "Инженер склада устраняет типовые отказы и берёт детали из своего запаса. Сложные случаи передаются внешнему специалисту по разовым заявкам.",
+        source: "Условный регламент, бюджет запаса и подтверждение сроков внешней эскалации.", contract: 0, operations: 50000, oneTime: 250000, repairs: 50000,
+        downtimeHours: 14, downtimeSource: "Учебная оценка по пробному восстановлению и срокам внешней эскалации." },
+      { type: "internal", title: "Поддержка своими силами",
+        organization: "Внутренний инженер выполняет диагностику и ремонт. При сложном отказе нет внешнего специалиста для эскалации.",
+        source: "Учебный бюджет команды и журнал дежурств.", contract: 0, operations: 45000, oneTime: 150000, repairs: 50000,
+        downtimeHours: 22, downtimeSource: "Учебная оценка с ожиданием узкопрофильного специалиста." },
+      { type: "outsourcing", title: "Полный аутсорсинг ИТ-поддержки",
+        organization: "Подрядчик ведёт мониторинг, принимает заявки, поставляет детали, восстанавливает сервис и готовит отчётность.",
+        source: "Условная смета и регламент передачи ответственности.", contract: 100000, operations: 10000, oneTime: 35000, repairs: 0,
+        downtimeHours: 6, downtimeSource: "Учебная оценка, предложенная внешней командой." },
+    ];
+    variantFields.forEach(({ type, title, organization, source }, index) => {
+      const record = definitions[index];
+      type.value = record.type;
+      title.value = record.title;
+      organization.value = record.organization;
+      source.value = record.source;
+    });
+    const thresholds = ["Рабочие часы", 60, 8, 8, 4];
+    targetFields.forEach(({ id, input, statuses }, index) => {
+      input.value = thresholds[index];
+      statuses.selects.forEach((select, option) => {
+        select.value = id === "recovery" && option === 2 ? "gap" : "covered";
+      });
+    });
+    setExampleCosts(definitions);
+    showStep(3);
+  }
+
+  const fileInput = form.querySelector("#proposal-draft-file");
+  const fileStatus = form.querySelector("#proposal-file-status");
+  const draftFormat = "servicepilot-proposal";
+  const assetFields = {
+    family: 80, vendor: 100, model: 160, location: 160, process: 200, impact: 600,
+    severity: 30, fallback: 30, contract: 30, work: 600,
+  };
+
+  function showFileStatus(message, invalid = false) {
+    fileStatus.hidden = false;
+    fileStatus.dataset.invalid = String(invalid);
+    fileStatus.textContent = message;
+  }
+
+  function isDraftFile(file) {
+    const text = (value, limit) => typeof value === "string" && value.length <= limit;
+    const number = (value) => value === null ||
+      (Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER);
+    if (file?.format !== draftFormat || file.version !== 1 || typeof file.example !== "boolean" ||
+        !Number.isInteger(file.step) || file.step < 0 || file.step >= steps.length) return false;
+    const data = file.data;
+    const count = data?.variants?.length;
+    if (!Array.isArray(data?.variants) || count < 2 || count > 4 || data.variants.some((variant) => !variant ||
+        !text(variant.name, 100) || !text(variant.organization, 500) || !text(variant.type, 30) ||
+        (variant.type !== "" && !Object.hasOwn(supportTypes, variant.type)))) return false;
+    const validStatuses = (statuses) => Array.isArray(statuses) && statuses.length === count &&
+      statuses.every((status) => Object.hasOwn(coverageLabels, status));
+    if (!Array.isArray(data.sources) || data.sources.length !== count ||
+        data.sources.some((source) => !text(source, 400)) || !text(data.customer, 160) || !text(data.scopeNote, 1200)) return false;
+    if (!Array.isArray(data.items) || data.items.length > 500 || data.items.some((item) => !item ||
+        !Object.entries(assetFields).every(([key, limit]) => text(item[key], limit)) ||
+        (item.family && !equipment.some(({ id }) => id === item.family)) ||
+        !Object.hasOwn(severityLabels, item.severity) || !Object.hasOwn(fallbackLabels, item.fallback) ||
+        !Object.hasOwn(contractLabels, item.contract) || !number(item.quantity) || !validStatuses(item.statuses))) return false;
+    if (!requirements.every(({ id, choices }) => {
+      const target = data.targets?.[id];
+      return target && typeof target.excluded === "boolean" && validStatuses(target.statuses) &&
+        (choices ? target.value === "" || choices.includes(target.value) : number(target.value));
+    })) return false;
+    const { economy } = data;
+    return economy && number(economy.months) && number(economy.downtimeRate) &&
+      text(economy.rateSource, 400) && text(economy.downtimeScope, 200) && typeof economy.likeForLike === "boolean" &&
+      Array.isArray(economy.options) && economy.options.length === count && economy.options.every((option) => option &&
+        costFields.every(({ name }) => name === "downtimeSource" ? text(option[name], 400) : number(option[name])));
+  }
+
+  function saveDraft() {
+    const data = readProposal();
+    data.variants.forEach((variant, index) => {
+      variant.name = variantFields[index].title.value.trim();
+    });
+    data.items = Array.from(rows, ([asset, row]) => readAsset(asset, row));
+    const file = { format: draftFormat, version: 1, step, example, data };
+    if (!isDraftFile(file)) {
+      showFileStatus("Проверьте значения полей перед сохранением черновика.", true);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+    const anchor = element("a");
+    anchor.href = url;
+    anchor.download = "ServicePilot-draft.json";
+    anchor.hidden = true;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    dirty = false;
+    showFileStatus("Скачивание черновика началось. Откройте сохранённый файл, чтобы продолжить работу.");
+  }
+
+  async function openDraft() {
+    const file = fileInput.files[0];
+    fileInput.value = "";
+    if (!file) return;
+    let saved;
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new RangeError();
+      saved = JSON.parse((await file.text()).trim());
+      if (!isDraftFile(saved)) throw new TypeError();
+    } catch {
+      showFileStatus("Файл не распознан. Выберите JSON, сохранённый из конструктора ServicePilot.", true);
+      return;
+    }
+    if (dirty && !window.confirm("Заменить текущий черновик содержимым файла?")) return;
+    reset();
+    const { data } = saved;
+    example = saved.example;
+    const entries = {
+      customer: data.customer, scopeNote: data.scopeNote, variantCount: data.variants.length,
+      months: data.economy.months, downtimeRate: data.economy.downtimeRate,
+      rateSource: data.economy.rateSource, downtimeScope: data.economy.downtimeScope,
+    };
+    for (const [key, value] of Object.entries(entries)) form.elements[key].value = value ?? "";
+    form.elements.likeForLike.checked = data.economy.likeForLike;
+    data.variants.forEach(({ name, type, organization }, index) => {
+      const fields = variantFields[index];
+      fields.title.value = name;
+      fields.type.value = type;
+      fields.organization.value = organization;
+      fields.source.value = data.sources[index];
+    });
+    if (data.items.length) {
+      assetList.replaceChildren();
+      coverageList.replaceChildren();
+      rows.clear();
+      for (const { statuses, ...asset } of data.items) {
+        const input = Object.fromEntries(Object.keys(assetFields).map((field) => [field, asset[field]]));
+        addAsset({ ...input, quantity: asset.quantity }, statuses);
+      }
+    }
+    for (const { id, input, excluded, statuses } of targetFields) {
+      const entry = data.targets[id];
+      input.value = entry.value ?? "";
+      excluded.checked = entry.excluded;
+      entry.statuses.forEach((value, index) => { statuses.selects[index].value = value; });
+    }
+    setExampleCosts(data.economy.options);
+    showStep(saved.step, { validate: false });
+    showFileStatus("Черновик открыт. Вы на том же шаге, на котором сохранили файл.");
+  }
+
+  form.querySelector("#proposal-save-draft").addEventListener("click", saveDraft);
+  form.querySelector("#proposal-open-draft").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", openDraft);
+  window.addEventListener("beforeunload", (event) => {
+    if (dirty) event.preventDefault();
+  });
+
   form.addEventListener("input", ({ target }) => {
+    if (target === fileInput) return;
     const targetField = targetFields.find(({ input }) => target === input);
     const asset = target.closest("#proposal-assets fieldset");
     const workRow = Array.from(rows.values()).find(({ workInput }) => workInput === target);
     const statuses = targetField?.statuses || rows.get(asset)?.statuses || workRow?.statuses;
-    if (statuses?.selects.some(({ value }) => value !== "pending")) {
-      statuses.selects.forEach((select) => { select.value = "pending"; });
+    if (statuses) for (const select of statuses.selects) select.value = "pending";
+    const option = variantFields.findIndex(({ type, organization, source }) =>
+      target === type || target === organization || target === source);
+    if (option !== -1) {
+      for (const row of rows.values()) row.statuses.selects[option].value = "pending";
+      for (const requirement of targetFields) requirement.statuses.selects[option].value = "pending";
     }
     dirty = true;
     updateOverview();
@@ -515,28 +896,68 @@
     showStep(0);
   });
   document.querySelector("[data-load-example]").addEventListener("click", loadExample);
+  document.querySelector("[data-load-mixed-example]").addEventListener("click", loadMixedExample);
   steps.forEach((button, index) => button.addEventListener("click", () => showStep(index)));
   next.addEventListener("click", () => showStep(step === 3 ? 2 : step + 1));
   back.addEventListener("click", () => showStep(step - 1, { validate: false }));
-  form.querySelector("#proposal-discuss").addEventListener("click", () => {
+  const discussionTopics = [
+    ["Что уточнить по системам?", "Помоги уточнить инфраструктуру и её критичность. Задай до трёх вопросов о зависимых процессах, резерве, гарантиях или запчастях."],
+    ["Какие условия уточнить по SLA?", "Помоги уточнить SLA. Укажи до трёх условий, которые нужно проверить у исполнителя. Разделяй реакцию, прибытие инженера, восстановление и допустимую потерю данных."],
+    ["Что проверить в расчёте?", "Помоги проверить исходные данные для сравнения затрат. Укажи до трёх допущений, которые стоит проверить в первую очередь. Не выдумывай отсутствующие цифры."],
+    ["Обсудить с AI", "Помоги проверить проект сервисного предложения. Назови до трёх вопросов, которые могут изменить выбор. Объясни, какое решение зависит от каждого ответа. Не добавляй цены или обещания по SLA."],
+  ];
+
+  function discuss(topic, status) {
     const data = readProposal();
     const proposal = buildProposal(data);
-    const systems = proposal.assets.slice(0, 6).map(({ title, zone, item, statuses }) =>
-      `${title} · ${zone} · ${item.process || "процесс уточняется"} · ${item.impact || "последствия уточняются"}. Покрытие целевой схемой: ${coverageLabels[statuses[1]]}.`);
+    const option = proposal.decision.choice ?? proposal.decision.candidate ?? 1;
+    const variant = proposal.variants[option];
+    const systems = proposal.assets.slice(0, topic === 0 ? 6 : 3).map(({ title, zone, item, statuses }) =>
+      `${title} · ${zone} · ${item.process || "процесс уточняется"} · ${item.impact || "последствия уточняются"}. Покрытие: ${coverageLabels[statuses[option]]}.`);
     const terms = proposal.targets.map(({ name, value, statuses }) =>
-      `${name} — ${value}, целевая схема: ${coverageLabels[statuses[1]]}.`);
+      `${name} — ${value}, ${coverageLabels[statuses[option]]}.`);
+    const estimates = proposal.costs.estimates || [];
+    const costs = data.economy.options.map(({ downtimeHours, downtimeSource }, index) => {
+      const estimate = estimates[index];
+      return `${proposal.variants[index].name}: прямые затраты ${rubles(estimate?.direct)}, простой ${hours(downtimeHours)}, итог ${rubles(estimate?.total)}. Основание: ${downtimeSource || "требует уточнения"}.`;
+    });
+    const economics = [
+      `Период: ${data.economy.months ?? "уточнить"} мес. Потери за час: ${rubles(data.economy.downtimeRate)}. Основание: ${data.economy.rateSource || "уточняется"}.`,
+      `Сопоставимость: ${proposal.comparable ? "пользователь отметил" : "требует проверки"}.`,
+      ...costs,
+    ];
+    const prompts = [
+      systems,
+      [`Обсуждаемый вариант: ${variant.name}. ${variant.organization}`, ...terms, ...systems],
+      economics,
+      [`Обсуждаемый вариант: ${variant.name}. ${variant.organization}`, proposal.decision.title, ...terms, ...economics, ...systems],
+    ];
     const message = [
-      "Помоги проверить проект сервисного предложения. Назови до трёх конкретных вопросов к исполнителю или заказчику, которые могут изменить выбор. Объясни, какое решение зависит от каждого ответа. Не добавляй цены или обещания по SLA.",
+      discussionTopics[topic][1],
       example && "Учебный пример, все данные условные.",
-      ...systems, ...terms,
-      proposal.assets.length > systems.length && "Включена часть систем из предложения.",
+      ...prompts[topic],
     ].filter(Boolean).join("\n");
-    const status = form.querySelector("#proposal-discuss-status");
     status.hidden = false;
     status.textContent = "";
     prepareDraft(message.length > 3000 ? `${message.slice(0, 2980)}…` : message, status);
     status.hidden = !status.textContent;
+  }
+
+  discussionTopics.slice(0, 3).forEach(([label], index) => {
+    const row = element("div", "", "proposal-topic");
+    const button = element("button", `Спросить AI · ${label}`, "equipment-button");
+    button.type = "button";
+    const hint = element("small", "Откроется черновик вопроса в чате. Проверьте его перед отправкой.");
+    const status = element("p", "", "proposal-help");
+    status.setAttribute("role", "status");
+    status.hidden = true;
+    button.addEventListener("click", () => discuss(index, status));
+    row.append(button, hint, status);
+    panels[index].querySelector(".proposal-panel-header").after(row);
   });
+
+  form.querySelector("#proposal-discuss").addEventListener("click", () =>
+    discuss(3, form.querySelector("#proposal-discuss-status")));
 
   form.querySelector("#proposal-print").addEventListener("click", () => {
     document.body.classList.add("proposal-printing");

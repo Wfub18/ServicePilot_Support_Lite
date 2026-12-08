@@ -12,12 +12,14 @@ function scenario() {
     }],
     targets: {
       window: { value: "24/7", statuses: ["gap", "covered"] },
+      reaction: { excluded: true },
       arrival: { value: 4, statuses: ["pending", "pending"] },
       recovery: { value: 8, statuses: ["gap", "pending"] },
       dataLoss: { value: 0, statuses: ["gap", "covered"] },
     },
     scopeNote: "",
     sources: ["Текущий договор", "Предварительная смета"],
+    variants: [{ name: "Текущая схема", type: "contract" }, { name: "Целевая поддержка", type: "contract" }],
     economy: {
       months: 12, downtimeRate: 15000, rateSource: "Оценка операционной команды",
       downtimeScope: "Отгрузка", likeForLike: true,
@@ -51,7 +53,7 @@ test("shows the economics and asks to validate the lower-cost scenario if covera
   ]);
   assert.equal(costs.improvement, 40000);
   assert.equal(costs.breakEvenHours, 290000 / 15000);
-  assert.match(decision.title, /Проверить «Целевая поддержка»/);
+  assert.match(decision.title, /Сначала проверьте «Целевая поддержка»/);
 });
 
 test("changing downtime reverses the economic result without recommending a scheme with a gap", () => {
@@ -59,15 +61,18 @@ test("changing downtime reverses the economic result without recommending a sche
   data.economy.options[1].downtimeHours = 18;
   const { costs, decision } = buildProposal(data);
   assert.equal(costs.improvement, -110000);
-  assert.match(decision.title, /«Текущая схема» ниже расчётные затраты, но есть обязательный разрыв/);
-  assert.equal(decision.tone, "warning");
+  assert.match(decision.title, /Сначала проверьте «Целевая поддержка»/);
+  assert.equal(decision.candidate, 1);
+  assert.equal(decision.benchmark, 0);
 });
 
 test("requires documented and comparable data for selection", () => {
   const data = scenario();
   data.items[0].statuses[1] = "covered";
-  for (const target of Object.values(data.targets)) target.statuses[1] = "covered";
-  assert.match(buildProposal(data).decision.title, /^Выбрать «Целевая поддержка»/);
+  for (const target of Object.values(data.targets)) {
+    if (!target.excluded) target.statuses[1] = "covered";
+  }
+  assert.match(buildProposal(data).decision.title, /^Рекомендуется «Целевая поддержка»/);
   data.economy.likeForLike = false;
   assert.match(buildProposal(data).decision.title, /проверки исходных данных/);
   data.economy.likeForLike = true;
@@ -94,4 +99,45 @@ test("unknown and zero are different, incomplete and implausible inputs cannot p
   data.economy.options[0].contract = 0;
   data.economy.options[0].downtimeHours = 10000;
   assert.match(buildProposal(data).costs.error, /длительность/);
+});
+
+
+test("ranks four support models by total cost after checking SLA", () => {
+  const data = scenario();
+  const types = ["contract", "hybrid", "internal", "outsourcing"];
+  data.variants = types.map((type) => ({ type }));
+  data.sources = types.map(() => "Учебная смета");
+  data.items[0].statuses = ["covered", "covered", "covered", "covered"];
+  for (const [name, target] of Object.entries(data.targets)) {
+    if (!target.excluded) target.statuses = ["covered", "covered", name === "recovery" ? "gap" : "covered", "covered"];
+  }
+  data.economy.options = [
+    { contract: 85000, operations: 10000, oneTime: 0, repairs: 60000, downtimeHours: 8 },
+    { contract: 0, operations: 50000, oneTime: 250000, repairs: 50000, downtimeHours: 14 },
+    { contract: 0, operations: 45000, oneTime: 150000, repairs: 50000, downtimeHours: 22 },
+    { contract: 100000, operations: 10000, oneTime: 35000, repairs: 0, downtimeHours: 6 },
+  ].map((option) => ({ ...option, downtimeSource: "Учебная оценка" }));
+  let result = buildProposal(data);
+  assert.deepEqual(result.costs.estimates.map(({ total }) => total), [1320000, 1110000, 1070000, 1445000]);
+  assert.deepEqual(result.coverage, ["covered", "covered", "gap", "covered"]);
+  assert.match(result.decision.title, /Рекомендуется «Гибридная поддержка»/);
+  assert.equal(result.decision.benchmark, 0);
+  assert.deepEqual(result.decision.caveats, [{ index: 2, name: "Поддержка своими силами", status: "gap" }]);
+  data.economy.options[1].downtimeHours = 30;
+  result = buildProposal(data);
+  assert.match(result.decision.title, /Рекомендуется «Сервисный контракт»/);
+  assert.equal(result.decision.benchmark, 1);
+  assert.equal(result.costs.estimates[1].total - result.costs.estimates[0].total, 30000);
+  data.targets.arrival.value = null;
+  result = buildProposal(data);
+  assert.equal(result.decision.choice, undefined);
+  assert.deepEqual(result.unspecified, ["Прибытие инженера"]);
+  data.targets.arrival.excluded = true;
+  result = buildProposal(data);
+  assert.equal(result.decision.choice, 0);
+  assert.ok(result.excluded.includes("Прибытие инженера"));
+  data.variants[0].type = "";
+  data.variants[1].type = "";
+  data.variants[3].type = "";
+  assert.equal(buildProposal(data).decision.choice, undefined);
 });

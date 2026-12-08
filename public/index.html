@@ -26,44 +26,59 @@
           <span class="brand-name">ServicePilot<span class="brand-support"> Support</span></span>
         </div>
         <div class="topbar-actions">
-          <a class="catalog-link" href="#proposal">Предложение</a>
+          <a class="catalog-link" href="#proposal">Конструктор</a>
           <a class="catalog-link" href="#chat-heading">AI-консультация</a>
           <a class="catalog-link" href="#catalog-heading">Каталог</a>
-          <button id="new-conversation-button" class="new-conversation-button" type="button">Новый диалог</button>
         </div>
       </header>
 
       <main>
         <section class="proposal-hero" aria-labelledby="main-heading">
           <div class="proposal-hero-copy">
-            <h1 id="main-heading">Сервисное предложение<br /> для вашей IT-инфраструктуры</h1>
-            <p>Проверьте, где отказ оборудования остановит бизнес, сравните условия поддержки и рассчитайте, сколько стоит сократить простой.</p>
+            <h1 id="main-heading">Сравните затраты на ИТ-поддержку и риски простоя</h1>
+            <p>Для ИТ-руководителей, закупок и поставщиков услуг. Сравните условия поддержки, обоснуйте выбор и сохраните предложение в PDF.</p>
             <div class="proposal-hero-actions">
               <a class="proposal-primary" href="#proposal">Открыть конструктор</a>
               <button class="proposal-example equipment-button" type="button" data-load-example>Разобрать пример</button>
             </div>
-            <p class="proposal-hero-hint">В примере уже заполнены серверы, СХД, требования и затраты. Все данные условные.</p>
+            <button type="button" class="proposal-case-link" data-load-mixed-example>Пример «Четыре модели поддержки»</button>
           </div>
           <div class="proposal-hero-aside">
-            <span>На выходе</span>
-            <dl>
-              <dt>Что покрыть</dt><dd>Системы, важные для работы бизнеса</dd>
-              <dt>Что проверить</dt><dd>Разрывы в SLA и вопросы к исполнителю</dd>
-              <dt>Что выгоднее</dt><dd>Сравнение затрат и порог окупаемости</dd>
-            </dl>
+            <span>Из учебного примера</span>
+            <strong>Гибридная поддержка склада</strong>
+            <p>На 210 000 ₽ дешевле контракта за год с учётом простоя. Подтверждённое покрытие и причины выбора видны в предложении.</p>
           </div>
         </section>
 
         <section id="proposal" class="proposal" aria-label="Конструктор сервисного предложения">
           <form id="proposal-form">
-            <nav class="proposal-nav" aria-label="Этапы подготовки предложения">
-              <ol>
-                <li><button type="button" data-step="0" aria-current="step"><b>1</b><span>Инфраструктура</span><small>Системы и процессы</small></button></li>
-                <li><button type="button" data-step="1"><b>2</b><span>Условия поддержки</span><small>Покрытие и SLA</small></button></li>
-                <li><button type="button" data-step="2"><b>3</b><span>Экономика</span><small>Затраты и простой</small></button></li>
-                <li><button type="button" data-step="3"><b>4</b><span>Предложение</span><small>Вывод и документ</small></button></li>
-              </ol>
-            </nav>
+            <div class="proposal-document-bar">
+              <div>
+                <strong>Черновик предложения</strong>
+                <small>Чтобы продолжить после обновления страницы, сохраните файл.</small>
+              </div>
+              <div class="proposal-file-actions">
+                <button class="equipment-button" type="button" id="proposal-save-draft">Скачать черновик</button>
+                <button class="equipment-button" type="button" id="proposal-open-draft">Открыть файл</button>
+                <input type="file" id="proposal-draft-file" accept=".json,application/json" hidden />
+              </div>
+              <p id="proposal-file-status" class="proposal-help" role="status" hidden></p>
+            </div>
+            <div class="proposal-toolbar">
+              <nav class="proposal-nav" aria-label="Этапы подготовки предложения">
+                <ol>
+                  <li><button type="button" data-step="0" aria-current="step"><b>1</b><span>Инфраструктура</span><small>Системы и процессы</small></button></li>
+                  <li><button type="button" data-step="1"><b>2</b><span>Условия поддержки</span><small>Покрытие и SLA</small></button></li>
+                  <li><button type="button" data-step="2"><b>3</b><span>Экономика</span><small>Затраты и простой</small></button></li>
+                  <li><button type="button" data-step="3"><b>4</b><span>Предложение</span><small>Вывод и документ</small></button></li>
+                </ol>
+              </nav>
+              <div class="proposal-controls">
+                <button class="equipment-button" id="proposal-back" type="button" hidden>Назад</button>
+                <button class="proposal-primary" id="proposal-next" type="button" aria-describedby="proposal-next-hint">К условиям поддержки</button>
+                <small id="proposal-next-hint" class="proposal-next-hint">Дальше вы отметите, что должен покрывать каждый вариант.</small>
+              </div>
+            </div>
             <div class="proposal-grid">
               <div class="proposal-workarea">
                 <section data-panel="0" aria-labelledby="proposal-infra-heading">
@@ -86,15 +101,27 @@
                   <header class="proposal-panel-header">
                     <p class="proposal-step-number">Шаг 2 из 4</p>
                     <h2 tabindex="-1" id="proposal-terms-heading">Сверьте условия поддержки</h2>
-                    <p>Сравните текущую схему с целевой. Отмечайте соответствие по договору, письму или оценке, явно указанной в источниках.</p>
+                    <p>Выберите варианты и оцените их по одной и той же инфраструктуре. Отмечайте соответствие по договору, подтверждённой смете или внутреннему регламенту.</p>
                   </header>
+                  <label class="proposal-field">Сколько вариантов сравнить
+                    <select name="variantCount">
+                      <option value="2">Два варианта</option>
+                      <option value="3">Три варианта</option>
+                      <option value="4">Четыре варианта</option>
+                    </select>
+                    <small>Можно сравнить поддержку своими силами, гибрид, сервисный контракт и полный аутсорсинг. Сравнение двух договоров тоже поддерживается.</small>
+                  </label>
                   <div class="proposal-fields" id="proposal-sources"></div>
                   <h3>Покрытие по системам</h3>
                   <p class="proposal-help">Укажите, покрывает ли каждый вариант нужные работы для этой позиции. Конструктор подскажет, что проверить по типу оборудования.</p>
+                  <details class="proposal-disclosure">
+                    <summary>Как выбирать статус покрытия</summary>
+                    <p><b>Соответствует</b> — нужные работы или сроки подтверждены. <b>Есть разрыв</b> — вариант не выполняет требование. <b>Требует подтверждения</b> — данных ещё недостаточно.</p>
+                  </details>
                   <div id="proposal-asset-coverage" class="proposal-stack"></div>
                   <p id="proposal-no-coverage" class="proposal-help">Добавьте системы на первом шаге, чтобы оценить их покрытие.</p>
                   <h3>Обязательные требования к критичному контуру</h3>
-                  <p class="proposal-help">Заполните важные условия. Для смешанного графика укажите нужные режимы в примечании. Реакция, приезд инженера и восстановление проверяются отдельно.</p>
+                  <p class="proposal-help">Заполните сроки и график. Если условие действительно не нужно, отметьте это явно. Для смешанного графика опишите режимы работы в примечании.</p>
                   <div id="proposal-requirements" class="proposal-stack"></div>
                   <label class="proposal-field">Примечание к покрытию <small>Например, для рабочих мест нужны будни, а для отгрузки 24/7. Укажите известные исключения и зависимость от запчастей.</small>
                     <textarea name="scopeNote" maxlength="1200" rows="3"></textarea>
@@ -105,7 +132,7 @@
                   <header class="proposal-panel-header">
                     <p class="proposal-step-number">Шаг 3 из 4</p>
                     <h2 tabindex="-1" id="proposal-cost-heading">Оцените затраты и стоимость простоя</h2>
-                    <p>Сравнивайте оба варианта для одних и тех же систем и одного периода. Указывайте расходы в рублях на одинаковой основе по НДС.</p>
+                    <p>Сравнивайте варианты для одних и тех же систем и одного периода. Указывайте расходы в рублях на одинаковой основе по НДС.</p>
                   </header>
                   <div class="proposal-fields">
                     <label class="proposal-field">Период, месяцев
@@ -126,7 +153,7 @@
                   <div id="proposal-cost-options" class="proposal-fields proposal-cost-options"></div>
                   <label class="proposal-check">
                     <input name="likeForLike" type="checkbox" />
-                    <span>Оба варианта охватывают один набор систем, период и основу по НДС. Различия в уровне поддержки показаны в матрице.</span>
+                    <span>Все варианты охватывают один набор систем, период и основу по НДС. Различия в уровне поддержки показаны в матрице.</span>
                   </label>
                   <p class="proposal-help">Оставьте неизвестные суммы пустыми. Введите 0 только для расходов или простоев, которых действительно нет.</p>
                 </section>
@@ -148,11 +175,6 @@
                   </div>
                   <div id="proposal-report" class="proposal-report"></div>
                 </section>
-                <div class="proposal-controls">
-                  <button class="equipment-button" id="proposal-back" type="button" hidden>Назад</button>
-                  <button class="proposal-primary" id="proposal-next" type="button" aria-describedby="proposal-next-hint">К условиям поддержки</button>
-                  <small id="proposal-next-hint">Дальше вы отметите, что должен покрывать каждый вариант.</small>
-                </div>
               </div>
 
               <aside class="proposal-sidebar" aria-labelledby="proposal-sidebar-heading">
@@ -166,7 +188,7 @@
                   </dl>
                   <p id="proposal-tip" class="proposal-sidebar-tip">Для первого прохода достаточно указать одну систему и процесс, который от неё зависит.</p>
                   <button type="button" class="equipment-button" id="proposal-reset" aria-describedby="proposal-storage-note">Очистить черновик</button>
-                  <small id="proposal-storage-note">Черновик хранится до обновления страницы. Для передачи используйте PDF или текст на последнем шаге.</small>
+                  <small id="proposal-storage-note">Скачайте черновик, если хотите продолжить работу позже.</small>
                 </div>
                 <a class="catalog-link" href="#chat-heading">Задать вопрос AI-консультанту</a>
               </aside>
@@ -197,6 +219,10 @@
           <section class="chat-card" aria-labelledby="chat-heading">
             <div class="chat-header">
               <h2 id="chat-heading">Консультация с AI</h2>
+              <div class="chat-navigation">
+                <a class="catalog-link" href="#proposal">Вернуться к конструктору</a>
+                <button id="new-conversation-button" class="new-conversation-button" type="button">Новый диалог</button>
+              </div>
             </div>
             <section
               id="messages"
@@ -299,11 +325,14 @@
             <small data-family-hint>Выберите группу, чтобы увидеть вопросы по этому оборудованию.</small>
           </label>
           <label class="proposal-field">Производитель
-            <input name="vendor" maxlength="100" />
+            <input name="vendor" maxlength="100" autocomplete="off" />
+            <datalist data-equipment-vendors></datalist>
           </label>
           <label class="proposal-field">Модель или название сервиса
-            <input name="model" maxlength="160" />
+            <input name="model" maxlength="160" autocomplete="off" />
+            <datalist data-equipment-models></datalist>
           </label>
+          <small class="proposal-field-wide" data-equipment-hint>Выберите группу для подсказок. Любое название можно ввести вручную.</small>
           <label class="proposal-field">Количество
             <input name="quantity" type="number" min="1" max="1000000" step="1" inputmode="numeric" />
           </label>
@@ -454,6 +483,7 @@
     <script src="/catalog-view.js" defer></script>
     <script src="/app.js" defer></script>
     <script src="/proposal-model.js" defer></script>
+    <script src="/equipment-reference.js" defer></script>
     <script src="/proposal.js" defer></script>
   </body>
 </html>
