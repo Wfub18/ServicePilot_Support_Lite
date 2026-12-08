@@ -357,7 +357,7 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
       });
       if (!response.destroyed) {
         if (intake) {
-          sendEvent(response, { type: "proposal-fields", data: parseProposalIntake(reply) });
+          sendEvent(response, { type: "proposal-fields", data: parseProposalIntake(reply, messages) });
         } else {
           const summary = getConsultationSummary(reply);
           sendEvent(response, summary ? { type: "reply", reply, summary } : { type: "reply", reply });

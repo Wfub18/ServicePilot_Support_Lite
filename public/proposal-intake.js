@@ -54,13 +54,85 @@
     }));
   }
 
-  function parseProposalIntake(raw) {
+  function normalizeEvidence(text) {
+    return text.toLowerCase().replaceAll("ё", "е").replace(/\s+/g, " ").trim();
+  }
+
+  function userStatements(messages) {
+    return messages.filter(({ role }) => role === "user").flatMap(({ content }) =>
+      content.split(/(?<=[.!?;])\s+|\n+/).map((text) => text.trim())
+        .filter((text) => text && !text.endsWith("?")));
+  }
+
+  function reserveStatus(text) {
+    const value = normalizeEvidence(text);
+    const reserve = /резерв|обход|переключ|подмен|втор(?:ой|ого|ым) массив/;
+    if (!reserve.test(value)) return null;
+    const uncertain = /неизвестно|не знаем|не уверен|возможно|наверное|планиру|надо выяснить|нужно выяснить|нет (?:данных|сведений|информации|подтверждения)|(?:^|\s)если\s/;
+    const absent = /(?:резерв|обход|подмен|второго массив)[^,.!?;]{0,40}(?:(?<![а-я])нет(?![а-я])|отсутству|не предусмотрен)|(?:(?<![а-я])нет(?![а-я])|отсутствует)[^,.!?;]{0,32}(?:резерв|обход|подмен|второго массив)/;
+    const untested = /не\s+(?:провер(?:ял|или|ен)|тестировал|тестирова|испытыва|протестирован)|непроверенн/;
+    const tested = /(?:проверили|проверяли|проверен[аоы]?|тестировали|протестировали|протестирован[аоы]?|испытали|успешно переключились)(?![а-я])/;
+    if (uncertain.test(value)) return "unknown";
+    if (absent.test(value)) return "none";
+    if (untested.test(value)) return "untested";
+    if (tested.test(value)) return "tested";
+    return null;
+  }
+
+  function processFromOutage(text) {
+    const event = /останавлива(?:ется|ются)|останов(?:ится|ятся)|прерыва(?:ется|ются)|блокиру(?:ется|ются)|переста(?:ет|ют|нет|нут) работать/i;
+    const cause = /(?:при|в случае|из-за)\s+(?:отказ|сбо|выход из строя|авари)|если[^,.!?:;]{0,65}(?:откажет|выйдет из строя)/i;
+    const plain = text.replaceAll("ё", "е");
+    const match = event.exec(plain);
+    if (!match) return null;
+    const before = text.slice(0, match.index).trim();
+    const after = text.slice(match.index + match[0].length).replace(/^[,.!?:;—()\s]+/u, "").trim();
+    if (/(?:^|\s)не$/i.test(before)) return null;
+    const endCause = cause.exec(after.replaceAll("ё", "е"));
+    const candidate = cause.test(before) ? after || before.split(",").slice(1).join(",").trim() : endCause ? before : "";
+    const name = candidate.split(/[,.!?:;—()]/, 1)[0].trim();
+    if (!/^[\p{L}][\p{L}\d -]{1,89}$/u.test(name) ||
+        /^(?:не\s|(?:все|это|работа|процесс|сервис|система|оборудование)$)/i.test(normalizeEvidence(name))) return null;
+    return { name, text };
+  }
+
+  function groundAsset(raw, system, statements, outages, onlySystem) {
+    if (system.fallback) {
+      const evidence = typeof raw.fallbackEvidence === "string" ? normalizeEvidence(raw.fallbackEvidence) : "";
+      const matches = evidence && statements.some((text) =>
+        normalizeEvidence(text).includes(evidence) && reserveStatus(text) === system.fallback);
+      const latestStatus = onlySystem ? statements.map(reserveStatus).findLast(Boolean) : null;
+      if (!matches || reserveStatus(evidence) !== system.fallback || (latestStatus && latestStatus !== system.fallback)) {
+        delete system.fallback;
+      }
+    }
+    if (!system.process) {
+      const impact = system.impact ? normalizeEvidence(system.impact) : "";
+      const related = onlySystem ? outages : outages.filter(({ name }) => impact.includes(normalizeEvidence(name)));
+      const names = new Set(related.map(({ name }) => normalizeEvidence(name)));
+      if (names.size === 1) {
+        const { name, text } = related.at(-1);
+        system.process = name;
+        system.impact ||= text.slice(0, limits.impact);
+      }
+    }
+    return system;
+  }
+
+  function parseProposalIntake(raw, messages = []) {
     const value = typeof raw === "string" ? JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i, "")
       .replace(/\s*\x60{3}$/, "")) : raw;
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("Invalid proposal data");
-    const systems = (Array.isArray(value.systems) ? value.systems : []).slice(0, 8).map((system) =>
-      fields(system, ["family", "vendor", "model", "quantity", "location", "process", "impact", "severity", "fallback", "contract", "work"]))
-      .filter((system) => system.family || system.model || system.process || system.impact);
+    const statements = userStatements(messages);
+    const outages = statements.map(processFromOutage).filter(Boolean);
+    const candidates = (Array.isArray(value.systems) ? value.systems : []).slice(0, 8);
+    const systems = candidates.map((source) => {
+      const system = fields(source, ["family", "vendor", "model", "quantity", "location", "process", "impact", "severity", "fallback", "contract", "work"]);
+      if (system.family || system.model || system.process || system.impact) {
+        return groundAsset(source, system, statements, outages, candidates.length === 1);
+      }
+      return null;
+    }).filter(Boolean);
     const variants = (Array.isArray(value.variants) ? value.variants : []).slice(0, 4).map((variant) => ({
       ...fields(variant, ["name", "type", "organization", "source"]),
       costs: fields(variant?.costs, Object.keys(costs), true),
