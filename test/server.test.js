@@ -86,6 +86,7 @@ test("proposal intake uses a separate extraction instruction and returns validat
     return new Response(JSON.stringify({
       status: "completed",
       output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
+        customer: "склад",
         systems: [{ vendor: "HPE", model: "3PAR 8400", quantity: -4, family: "storage", coverage: "covered", impact: "Остановка отгрузки", fallback: "untested" }],
         sla: { reaction: 30, recovery: "2 часа" },
         variants: [{ type: "hybrid", costs: { operations: 50000, repairs: 0, contract: -1 } }],
@@ -101,7 +102,7 @@ test("proposal intake uses a separate extraction instruction and returns validat
     assert.deepEqual(event, {
       type: "proposal-fields",
       data: {
-        info: {}, systems: [{ family: "storage", vendor: "HPE", model: "3PAR 8400", impact: "Остановка отгрузки", process: "отгрузка" }],
+        info: {}, systems: [{ family: "storage", vendor: "HPE", model: "3PAR 8400", impact: "Остановка отгрузки", process: "отгрузка", location: "На складе" }],
         sla: { reaction: 30 }, economy: {},
         variants: [{ type: "hybrid", costs: { operations: 50000, repairs: 0 } }],
         questions: ["Какой срок восстановления нужен?"],

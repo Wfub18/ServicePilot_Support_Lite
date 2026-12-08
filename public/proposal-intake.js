@@ -64,6 +64,34 @@
         .filter((text) => text && !text.endsWith("?")));
   }
 
+  function normalizedCustomer(text) {
+    return normalizeEvidence(text).replace(/[«»“”"]/g, "")
+      .replace(/^(?:ооо|ао|пао|ип)\s+/, "").trim();
+  }
+
+  function isNamedCustomer(name, statements) {
+    const expected = normalizedCustomer(name);
+    if (!expected) return false;
+    const label = /(?:^|[,;]\s*)(?:заказчик|название (?:заказчика|проекта)|проект|наша компания|мы из компании|мы(?=\s*[—–:-]))\s*(?:[—–:-]\s*|(?:это|называется)\s+)?/iu;
+    return statements.some((text) => {
+      const match = label.exec(text);
+      if (!match) return false;
+      const stated = normalizedCustomer(text.slice(match.index + match[0].length));
+      return stated.startsWith(expected) && !/^[\p{L}\p{N}-]/u.test(stated.slice(expected.length));
+    });
+  }
+
+  function singleStatedSite(statements, { model }) {
+    const statedLabel = /^(?:площадка|место размещения)\s*[—–:-]\s*([^.!?;]+)/iu;
+    const physicalSite = /^(?:(?:оборудование|СХД|серверы)\s+(?:(?:находится|находятся|размещены|стоят)\s+)?)?((?:на|в)\s+(?:[\p{L}\d-]+\s+){0,3}?(?:складе|офисе|цоде?|магазине|филиале|площадке|центре обработки данных))(?=\s|[,.!?:;]|$)/iu;
+    const locations = statements.map((text) => {
+      const match = statedLabel.exec(text) || (model && normalizeEvidence(text).includes(normalizeEvidence(model))
+        ? physicalSite.exec(text) : null);
+      return match?.[1]?.trim();
+    }).filter(Boolean);
+    return new Set(locations.map(normalizeEvidence)).size === 1 ? locations.at(-1).slice(0, limits.location) : undefined;
+  }
+
   function reserveStatus(text) {
     const value = normalizeEvidence(text);
     const reserve = /резерв|обход|переключ|подмен|втор(?:ой|ого|ым) массив/;
@@ -133,6 +161,12 @@
       }
       return null;
     }).filter(Boolean);
+    const info = fields(value, ["customer", "scopeNote"]);
+    if (info.customer && !isNamedCustomer(info.customer, statements)) delete info.customer;
+    if (systems.length === 1 && !systems[0].location) {
+      const location = singleStatedSite(statements, systems[0]);
+      if (location) systems[0].location = location;
+    }
     const variants = (Array.isArray(value.variants) ? value.variants : []).slice(0, 4).map((variant) => ({
       ...fields(variant, ["name", "type", "organization", "source"]),
       costs: fields(variant?.costs, Object.keys(costs), true),
@@ -140,7 +174,7 @@
     const questions = (Array.isArray(value.questions) ? value.questions : []).slice(0, 8)
       .filter((item) => typeof item === "string" && item.trim()).map((item) => item.trim().slice(0, 300));
     return {
-      info: fields(value, ["customer", "scopeNote"]),
+      info,
       systems,
       sla: fields(value.sla, ["window", "reaction", "arrival", "recovery", "dataLoss"]),
       economy: fields(value.economy, ["months", "downtimeRate", "downtimeScope", "rateSource"]),
