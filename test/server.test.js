@@ -539,6 +539,8 @@ test("general consultation receives the current calculation alongside the chat h
     assert.match(data.instructions, /актуальные поля при расхождении со старой перепиской/);
     assert.match(data.instructions, /Не переспрашивай указанные значения/);
     assert.match(data.instructions, /варианты оптимизации с сохранением обязательных условий поддержки/);
+    assert.match(data.instructions, /назови шаг и видимую подпись поля/);
+    assert.match(data.instructions, /уровни SLA могут различаться/);
     assert.deepEqual(data.input, [
       ...messages.slice(0, -1),
       { role: "user", content: `Справочные данные текущего расчёта:\n${context}` },
@@ -569,6 +571,7 @@ test("offer discussion receives a separate snapshot and returns text without ext
     const data = JSON.parse(body);
     calls++;
     assert.match(data.instructions, /Не спрашивай повторно/);
+    assert.match(data.instructions, /Длительность действия обхода не определяет допустимый простой/);
     assert.deepEqual(data.input, [
       { role: "user", content: `Справочные данные текущего предложения:\n${snapshot}` },
       ...conversation,

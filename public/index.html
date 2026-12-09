@@ -26,6 +26,7 @@
           <a href="#consultation" data-workspace-link="consultation" title="Обсудить системы, SLA или затраты с AI"><span class="workspace-icon" aria-hidden="true">◇</span>AI-консультация</a>
           <a href="#examples" data-workspace-link="examples" title="Открыть учебные сценарии"><span class="workspace-icon" aria-hidden="true">▱</span>Примеры</a>
           <a href="#catalog" data-workspace-link="catalog" title="Посмотреть условия стандартных пакетов и справочник оборудования"><span class="workspace-icon" aria-hidden="true">≡</span>Каталог</a>
+          <button type="button" id="workspace-exit" title="Завершить работу и при необходимости скачать черновик">Завершить работу</button>
         </nav>
       </aside>
 
@@ -385,6 +386,15 @@
             </form>
             <p class="composer-hint" id="draft-status" role="status"></p>
             <div class="chat-proposal-actions">
+              <details id="consultation-recalculate" class="proposal-disclosure" hidden>
+                <summary>Как учесть советы AI в расчёте</summary>
+                <p>Проверьте совет, внесите нужные правки и снова откройте шаг «Предложение». Сравнение обновится по введённым данным. Чтобы выгрузить обновлённый Word, снова подготовьте предложение.</p>
+                <div class="workspace-inline-actions">
+                  <button type="button" class="equipment-button" data-consultation-step="0">К инфраструктуре</button>
+                  <button type="button" class="equipment-button" data-consultation-step="1">К условиям поддержки</button>
+                  <button type="button" class="equipment-button" data-consultation-step="2">К экономике</button>
+                </div>
+              </details>
               <button type="button" class="equipment-button" id="chat-to-proposal" title="Извлечь сведения из отправленных сообщений, проверить их и заполнить форму" aria-describedby="chat-to-proposal-hint" disabled>Заполнить конструктор из диалога</button>
               <small id="chat-to-proposal-hint">Начните новый черновик из диалога. AI подготовит данные для проверки перед первым заполнением.</small>
               <p id="chat-to-proposal-status" role="status" hidden></p>
@@ -505,12 +515,12 @@
       </footer>
     </dialog>
 
-    <dialog id="offer-word-dialog" class="equipment-dialog" aria-labelledby="offer-word-title">
+    <dialog id="offer-word-dialog" class="equipment-dialog proposal-flow-dialog" aria-labelledby="offer-word-title">
       <header class="equipment-header">
         <h2 id="offer-word-title">Предпросмотр предложения Word</h2>
         <button type="button" class="equipment-button" data-workspace-close title="Вернуться к итоговому шагу конструктора">К предложению</button>
       </header>
-      <div class="offer-word-scroll">
+      <div class="offer-word-scroll proposal-flow-scroll" tabindex="0" role="region" aria-label="Реквизиты и предпросмотр документа">
         <form id="offer-word-form">
           <p class="dialog-note" id="offer-word-help">Укажите реквизиты и проверьте документ ниже. Пустые поля останутся подсказками в Word.</p>
           <div class="proposal-fields offer-word-fields" role="group" aria-label="Реквизиты предложения" aria-describedby="offer-word-help">
@@ -524,7 +534,7 @@
         </form>
         <article class="offer-word-paper" id="offer-word-preview" aria-label="Вид документа"></article>
       </div>
-      <footer class="offer-word-footer">
+      <footer class="proposal-flow-footer">
         <p id="offer-word-status" class="proposal-help" role="status"></p>
         <button type="button" class="proposal-primary" id="offer-word-download" title="Сохранить редактируемый документ Word на диск">Выгрузить Word (.docx)</button>
       </footer>
@@ -536,7 +546,7 @@
         <button type="button" class="equipment-button" data-workspace-close>К предложению</button>
       </header>
       <p class="dialog-note" id="offer-discussion-context"></p>
-      <p class="dialog-note">AI видит данные этой версии. Ответы можно добавить как примечания. Оборудование, SLA и расчёт редактируются в конструкторе.</p>
+      <p class="dialog-note">AI видит данные этой версии. Ответы можно добавить как примечания. После правок откройте «Предложение», чтобы увидеть обновлённое сравнение и подготовить новый Word.</p>
       <div id="offer-discussion-messages" role="log" aria-label="Обсуждение" class="proposal-stack"></div>
       <form id="offer-discussion-form">
         <label class="proposal-field">Ваш вопрос
@@ -544,8 +554,15 @@
         </label>
         <div class="workspace-inline-actions">
           <button type="submit" class="proposal-primary">Спросить AI</button>
-          <button type="button" class="equipment-button" data-workspace-close>Вернуться к предложению</button>
         </div>
+        <details class="proposal-disclosure">
+          <summary>Учесть советы в расчёте</summary>
+          <div class="workspace-inline-actions">
+            <button type="button" class="equipment-button" data-consultation-step="0">К инфраструктуре</button>
+            <button type="button" class="equipment-button" data-consultation-step="1">К условиям поддержки</button>
+            <button type="button" class="equipment-button" data-consultation-step="2">К экономике</button>
+          </div>
+        </details>
         <p id="offer-discussion-status" class="proposal-help" role="status"></p>
       </form>
     </dialog>
@@ -564,13 +581,35 @@
       <p class="proposal-help" id="proposal-reset-status" role="status"></p>
     </dialog>
 
-    <dialog id="service-proposal-dialog" class="equipment-dialog" aria-labelledby="service-proposal-title">
+    <dialog id="service-proposal-dialog" class="equipment-dialog proposal-flow-dialog" aria-labelledby="service-proposal-title">
       <header class="equipment-header">
         <h2 id="service-proposal-title">Проверка перед отправкой AI</h2>
         <button type="button" class="equipment-button" data-workspace-close>Вернуться к редактированию</button>
       </header>
-      <div id="service-review-content"></div>
-      <button class="proposal-primary" id="service-proposal-send" type="button">Данные верны · подготовить предложение</button>
+      <div id="service-review-content" class="proposal-flow-scroll" tabindex="0" role="region" aria-label="Данные для проверки"></div>
+      <footer class="proposal-flow-footer">
+        <button class="proposal-primary" id="service-proposal-send" type="button">Данные верны · подготовить предложение</button>
+      </footer>
+    </dialog>
+
+    <main id="finished" data-workspace-view class="workspace-main" hidden>
+      <div class="workspace-section-head">
+        <h1>Работа завершена</h1>
+        <p>Эту вкладку можно закрыть. Пока она открыта, можно вернуться к расчёту.</p>
+        <a href="#home" class="proposal-primary" id="workspace-resume">Вернуться к работе</a>
+      </div>
+    </main>
+
+    <dialog id="workspace-exit-dialog" class="equipment-dialog" aria-labelledby="workspace-exit-title">
+      <header class="equipment-header"><h2 id="workspace-exit-title">Завершить работу?</h2></header>
+      <p class="dialog-note">Скачайте черновик, если хотите открыть расчёт позже. Готовое предложение Word скачивается отдельно на шаге «Предложение».</p>
+      <p class="dialog-note" id="workspace-exit-example-note" hidden>Открыт учебный пример. Чтобы скачать свой расчёт, сначала выйдите из примера.</p>
+      <div class="workspace-inline-actions">
+        <button type="button" class="equipment-button" data-workspace-close autofocus>Продолжить работу</button>
+        <button type="button" class="equipment-button" id="workspace-exit-save">Скачать черновик</button>
+        <button type="button" class="proposal-primary" id="workspace-exit-confirm">Завершить работу</button>
+      </div>
+      <p class="proposal-help" id="workspace-exit-status" role="status"></p>
     </dialog>
 
     <dialog id="proposal-intake-review" class="equipment-dialog" aria-labelledby="proposal-intake-heading">

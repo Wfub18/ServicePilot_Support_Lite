@@ -1299,6 +1299,22 @@
     if (resetForImport) globalThis.ServicePilotWorkspace.openSpecification({ newCalculation: true });
     else startNewCalculation();
   });
+  const exitDialog = document.querySelector("#workspace-exit-dialog");
+  const exitStatus = exitDialog.querySelector("#workspace-exit-status");
+  const exitSave = exitDialog.querySelector("#workspace-exit-save");
+  const resume = document.querySelector("#workspace-resume");
+  document.querySelector("#workspace-exit").addEventListener("click", () => {
+    exitStatus.textContent = "";
+    exitSave.hidden = !consultationState().active && !dirty;
+    exitDialog.querySelector("#workspace-exit-example-note").hidden = !example || !ownDraft?.dirty;
+    exitDialog.showModal();
+  });
+  exitSave.addEventListener("click", () => saveDraft((message) => { exitStatus.textContent = message; }));
+  exitDialog.querySelector("#workspace-exit-confirm").addEventListener("click", () => {
+    resume.hash = location.hash || "home";
+    exitDialog.close();
+    globalThis.ServicePilotWorkspace.show("finished", { focus: true });
+  });
   form.querySelector("#proposal-exit-example").addEventListener("click", exitExample);
   for (const link of document.querySelectorAll("[data-open-constructor]")) {
     link.addEventListener("click", (event) => {
@@ -1732,6 +1748,7 @@
       );
     });
     serviceDialog.showModal();
+    serviceReviewContent.scrollTop = 0;
   }
 
   async function sendServiceProposal() {
@@ -1977,6 +1994,12 @@
   });
   for (const button of form.querySelectorAll("[data-offer-step]")) {
     button.addEventListener("click", () => showStep(Number(button.dataset.offerStep)));
+  }
+  for (const button of document.querySelectorAll("[data-consultation-step]")) {
+    button.addEventListener("click", () => {
+      button.closest("dialog")?.close();
+      showStep(Number(button.dataset.consultationStep));
+    });
   }
   offerQuestion.addEventListener("input", () => {
     if (offerDiscussion) offerDiscussion.draft = offerQuestion.value;

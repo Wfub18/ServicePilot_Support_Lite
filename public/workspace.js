@@ -1,5 +1,6 @@
 (function () {
   const views = new Map(Array.from(document.querySelectorAll("[data-workspace-view]"), (view) => [view.id, view]));
+  const shell = document.querySelector(".app-shell");
   const aliases = { "chat-heading": "consultation", "message-input": "consultation", "catalog-heading": "catalog" };
   let active;
   function show(id, { focus = false, updateUrl = true } = {}) {
@@ -7,6 +8,7 @@
     if (updateUrl && location.hash !== `#${next}`) history.pushState(null, "", `#${next}`);
     if (next === active) return;
     active = next;
+    shell.hidden = next === "finished";
     for (const [viewId, view] of views) view.hidden = viewId !== active;
     for (const link of document.querySelectorAll("[data-workspace-link]")) {
       if (link.dataset.workspaceLink === active) link.setAttribute("aria-current", "page");

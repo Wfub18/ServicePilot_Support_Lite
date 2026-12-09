@@ -147,7 +147,7 @@ test("copies only the consultation summary and reset removes its controls", asyn
   assert.equal(manual.hidden, true);
   await copy.emit("click");
   assert.deepEqual(copied, [summary]);
-  assert.equal(status.textContent, "Резюме скопировано.");
+  assert.match(status.textContent, /Резюме в буфере обмена.*Ctrl\+V/);
   assert.equal(manual.hidden, true);
   app.reset();
   assert.equal(app.messages.children.length, 1);

@@ -95,7 +95,7 @@ function createMessage(role, text, options = {}) {
 function createCopyActions(text, {
   buttonLabel = "Скопировать резюме",
   fieldLabel = "Резюме для ручного копирования",
-  successMessage = "Резюме скопировано.",
+  successMessage = "Резюме в буфере обмена. Вставьте его в документ, письмо или заметки через Ctrl+V (⌘V на Mac).",
   fallbackMessage = "Резюме выделено. Скопируйте его из поля.",
   showText = false,
 } = {}) {
@@ -699,6 +699,7 @@ const consultationChatTools = document.querySelector("#consultation-chat-tools")
 const consultationActionHeading = document.querySelector("#consultation-action-heading");
 const consultationCalculationActions = document.querySelector("#consultation-calculation-actions");
 const consultationNewActions = document.querySelector("#consultation-new-actions");
+const consultationRecalculate = document.querySelector("#consultation-recalculate");
 const initialConsultationIntro = consultationIntro?.textContent;
 
 function updateProposalTransferAction() {
@@ -720,6 +721,7 @@ function updateProposalTransferAction() {
   consultationActionHeading.textContent = example ? "Действия по учебному примеру" : active ? "Действия по текущему расчёту" : "С чего начать";
   consultationCalculationActions.hidden = !active;
   consultationNewActions.hidden = active;
+  consultationRecalculate.hidden = !active;
   if (!conversation.length) {
     const greeting = messagesElement.firstElementChild.querySelector(".bubble");
     const text = active ? "Что хотите уточнить по расчёту? Например, спросите о покрытии оборудования, сроках SLA или причинах разницы в затратах."

@@ -6,7 +6,7 @@ const { buildSystemPrompt, getConsultationSummary } = require("./consultation");
 const PROPOSAL_INTAKE_PROMPT = require("./proposal-intake-prompt");
 const { parseProposalIntake } = require("./public/proposal-intake");
 const {
-  MAX_FILE_BODY, SPECIFICATION_PROMPT, SERVICE_PROMPT, REVIEW_PROMPT, specificationInput, specificationResult, serviceResult,
+  MAX_FILE_BODY, SPECIFICATION_PROMPT, SERVICE_PROMPT, REVIEW_PROMPT, RECALCULATION_GUIDANCE, specificationInput, specificationResult, serviceResult,
 } = require("./proposal-workflow");
 
 const HOST = "127.0.0.1";
@@ -421,7 +421,7 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
       const reply = await requestOpenAI(input, fetchImplementation, controller.signal, {
         instructions: specification ? SPECIFICATION_PROMPT : proposal ? SERVICE_PROMPT
           : review ? REVIEW_PROMPT : intake ? PROPOSAL_INTAKE_PROMPT
-            : currentCalculation ? `${SYSTEM_PROMPT}\n\n${CALCULATION_CONSULTATION}` : SYSTEM_PROMPT,
+            : currentCalculation ? `${SYSTEM_PROMPT}\n\n${CALCULATION_CONSULTATION}\n\n${RECALCULATION_GUIDANCE}` : SYSTEM_PROMPT,
         outputLimit: specification ? 6000 : intake ? 2400 : MAX_OUTPUT_TOKENS,
         jsonOutput: specification || proposal,
         onRetry: () => {
