@@ -307,6 +307,7 @@
       removeAsset(asset);
       dirty = true;
       updateOverview();
+      if (adjacent) adjacent.querySelector("details").open = true;
       (adjacent?.elements.family || addAssetButton).focus();
     });
     assetList.append(asset);
@@ -328,6 +329,8 @@
       asset.querySelector("legend").textContent = `Система ${count}`;
       asset.querySelector("[data-remove-asset]").setAttribute("aria-label", `Удалить систему ${count}`);
       const item = readAsset(asset, row);
+      const cardTitle = asset.querySelector("summary");
+      cardTitle.textContent = hasAsset(item) ? `${assetTitle(item)} · ${item.quantity ?? "количество уточняется"}${item.quantity ? " шт." : ""}` : "Поля системы";
       const group = equipment.find(({ id }) => id === item.family);
       asset.querySelector("[data-family-hint]").textContent = group?.check ||
         "Выберите группу, чтобы увидеть вопросы по этому оборудованию.";
@@ -505,11 +508,9 @@
   function renderBusinessCase(data, model, option) {
     const { variants, comparable, costs } = model;
     const baseline = data.variants.findIndex(({ type }) => type === "baseline");
-    const reference = baseline >= 0 ? baseline : model.decision.benchmark;
     const caseBlock = section("Стоимость поддержки и потери от простоя", summary);
     const details = data.economy.options[option];
     const estimate = costs.estimates?.[option];
-    const baselineCost = costs.estimates?.[reference];
     if (details) {
       caseBlock.append(labelledReason("Вариант", variants[option].name));
       caseBlock.append(labelledReason("Договоры и подписки", details.contract === null
@@ -534,7 +535,7 @@
     const without = data.economy.options[baseline];
     if (without?.downtimeHours != null && data.economy.downtimeRate !== null) {
       const rate = data.economy.downtimeRate;
-      const loss = without.downtimeHours * rate;
+      const loss = Math.round(without.downtimeHours * rate);
       if (Number.isFinite(loss) && loss <= Number.MAX_SAFE_INTEGER) {
         caseBlock.append(labelledReason("Потери при простое без требуемого SLA",
           `${hours(without.downtimeHours)} × ${rubles(rate)}/ч = ${rubles(loss)} за ${data.economy.months} мес. Это прогноз по введённой оценке.`));
@@ -544,12 +545,32 @@
     } else {
       caseBlock.append(element("p", "Для оценки потерь без требуемого SLA нужны часы простоя и стоимость часа."));
     }
-    if (option !== undefined && reference !== option && estimate?.total != null && baselineCost?.total != null) {
-      const saving = baselineCost.total - estimate.total;
-      const direction = saving === 0 ? "Итоговые затраты равны" : `Экономия ${saving > 0 ? "по выбранному варианту" : "по альтернативе"} — ${rubles(Math.abs(saving))}`;
-      caseBlock.append(labelledReason(comparable ? "Экономическое обоснование" : "Предварительное сравнение",
-        `${direction} за ${data.economy.months} мес. относительно варианта «${variants[reference].name}».`));
+    const compared = option ?? (variants.length === 2 ? (baseline === 1 ? 0 : 1) : undefined);
+    const reference = baseline >= 0 && baseline !== compared ? baseline
+      : model.decision.benchmark ?? (variants.length === 2 && compared !== undefined ? 1 - compared : undefined);
+    const selected = costs.estimates?.[compared];
+    const alternative = costs.estimates?.[reference];
+    if (!selected || !alternative || compared === reference) return;
+
+    const name = `«${variants[compared].name}»`;
+    const other = `«${variants[reference].name}»`;
+    const comparison = element("div", "", "proposal-stack");
+    const explain = (field) =>
+      `Для ${name} — ${rubles(selected[field])}, для ${other} — ${rubles(alternative[field])}. У ${name} ${compareAmount(selected[field], alternative[field])}.`;
+    comparison.append(
+      element("h4", comparable ? "Экономическое обоснование" : "Предварительное сравнение"),
+      element("p", `Сравнение за ${data.economy.months} мес. по введённым данным.`),
+      labelledReason("Прямые расходы", explain("direct")),
+    );
+    if (selected.total === null || alternative.total === null) {
+      comparison.append(element("p", "Для сравнения итоговых затрат заполните стоимость часа и прогноз простоя по обоим вариантам."));
+    } else {
+      comparison.append(
+        labelledReason("Потери от простоя", explain("downtime")),
+        labelledReason("Итого с учётом простоя", explain("total")),
+      );
     }
+    caseBlock.append(comparison);
   }
 
   function renderServiceDraft(result) {
@@ -558,7 +579,6 @@
     block.append(element("h4", model ? `Проект от AI · ${model}` : "Проект сервисного предложения от AI"));
     if (result.included.length) block.append(element("strong", "Что включить в поддержку"), list(result.included));
     if (result.slaReason) block.append(labelledReason("Почему нужен такой SLA", result.slaReason));
-    if (result.economics) block.append(labelledReason("Что влияет на экономику", result.economics));
     if (result.questions.length) block.append(element("strong", "Что подтвердить перед запросом цены"), list(result.questions));
     summary.append(block);
   }
@@ -1254,9 +1274,7 @@
     intakePreview.append(section);
   }
 
-  function reviewIntake(data, { source } = {}) {
-    intakeDialog.querySelector("#proposal-intake-heading").textContent = source === "file"
-      ? "Проверьте позиции из файла" : "Проверьте данные из AI-диалога";
+  function reviewIntake(data) {
     reviewedIntake = data;
     const { additions, kept, obsolete } = planIntake(data);
     cleanupCheckbox = null;
@@ -1288,7 +1306,165 @@
     if (!intakeDialog.open) intakeDialog.showModal();
   }
 
-  globalThis.ServicePilotProposalReview = { open: reviewIntake };
+  const specificationReview = document.querySelector("#specification-review");
+  const specificationRows = specificationReview.querySelector("#specification-review-rows");
+  const specificationFilter = specificationReview.querySelector("#specification-review-filter");
+  const specificationAction = specificationReview.querySelector("#specification-review-action");
+  const specificationHelp = specificationReview.querySelector("#specification-review-help");
+  const specificationStatus = specificationReview.querySelector("#specification-review-status");
+  const specificationApply = specificationReview.querySelector("#specification-review-apply");
+  const specificationPrev = specificationReview.querySelector("#specification-review-prev");
+  const specificationNext = specificationReview.querySelector("#specification-review-next");
+  const specificationPage = specificationReview.querySelector("#specification-review-page");
+  const specificationRowFields = ["family", "vendor", "model", "quantity", "location"];
+  const specificationPageSize = 8;
+  let specificationDraft;
+
+  function updateSpecificationSelection() {
+    const selected = specificationDraft.rows.filter(({ included }) => included).length;
+    specificationApply.disabled = selected === 0;
+    specificationStatus.textContent = selected ? `Выбрано для переноса: ${selected}` : "Отметьте хотя бы одну позицию.";
+    specificationHelp.textContent = specificationAction.value === "replace"
+      ? "Существующие карточки оборудования и заполненные в них детали будут заменены выбранными строками."
+      : "Уже заполненные поля в совпадающих карточках сохраняются. Комплектующие исходно не отмечены.";
+  }
+
+  function specificationRow(row, index) {
+    const group = element("fieldset", "", "proposal-subcard");
+    group.append(element("legend", `Позиция ${index + 1}`));
+    const include = control("specification-include", "checkbox", { checked: row.included });
+    const checkbox = element("label", "", "spec-review-check");
+    checkbox.append(include, element("span", "Перенести в конструктор"));
+    include.addEventListener("change", () => {
+      row.included = include.checked;
+      updateSpecificationSelection();
+    });
+    const fields = element("div", "", "spec-review-fields");
+    for (const key of specificationRowFields) {
+      let input;
+      if (key === "family") {
+        input = element("select");
+        input.name = key;
+        input.add(new Option("Уточняется", ""));
+        for (const { id, name } of equipment) input.add(new Option(name, id));
+      } else if (key === "quantity") {
+        input = control(key, "number", { min: 1, max: 1_000_000, step: 1, inputMode: "numeric" });
+      } else {
+        input = control(key, "text", { maxLength: key === "vendor" ? 100 : 160 });
+      }
+      input.value = row.values[key] ?? "";
+      input.addEventListener("input", () => {
+        row.values[key] = input.value;
+        if (key === "quantity") row.badQuantity = !input.validity.valid;
+        updateSpecificationSelection();
+      });
+      fields.append(field(key === "model" ? "Модель или система" : intakeLabels[key], input));
+    }
+    group.append(checkbox, fields);
+    return group;
+  }
+
+  function renderSpecificationReview() {
+    const { rows, page } = specificationDraft;
+    const visible = rows.filter(({ group }) => group === specificationFilter.value);
+    const start = page * specificationPageSize;
+    const pageRows = visible.slice(start, start + specificationPageSize);
+    specificationRows.replaceChildren(...pageRows.map((row, index) => specificationRow(row, start + index)));
+    if (!pageRows.length) specificationRows.append(element("p", "Для этой группы позиции не найдены.", "proposal-help"));
+    specificationPage.textContent = visible.length ? `${start + 1}–${start + pageRows.length} из ${visible.length}` : "";
+    specificationPrev.parentElement.hidden = visible.length <= specificationPageSize;
+    specificationPrev.disabled = page === 0;
+    specificationNext.disabled = start + pageRows.length >= visible.length;
+    specificationRows.parentElement.scrollTop = 0;
+    updateSpecificationSelection();
+  }
+
+  function openSpecificationReview(data) {
+    const components = data.components || [];
+    specificationDraft = {
+      rows: [
+        ...data.systems.map((values) => ({ values: { ...values }, group: "systems", included: true })),
+        ...components.map((values) => ({ values: { ...values }, group: "components", included: false })),
+      ],
+      questions: data.questions, page: 0,
+    };
+    specificationFilter.options[0].text = `Базовые системы (${data.systems.length})`;
+    specificationFilter.options[1].text = `Комплектующие и доп. позиции (${components.length})`;
+    specificationFilter.options[1].disabled = !components.length;
+    specificationFilter.value = data.systems.length ? "systems" : "components";
+    specificationAction.value = "merge";
+    const note = specificationReview.querySelector("#specification-review-note");
+    note.textContent = example ? "Открыт учебный пример. Перенос изменит список внутри примера."
+      : "Исправьте модели, количество и площадки прямо здесь. Снимите отметку с лишних строк.";
+    const questions = specificationReview.querySelector("#specification-review-questions");
+    questions.hidden = !data.questions.length;
+    questions.open = data.questions.length > 0;
+    questions.querySelector("ul").replaceChildren(...data.questions.map((question) => element("li", question)));
+    specificationReview.showModal();
+    renderSpecificationReview();
+  }
+
+  specificationFilter.addEventListener("change", () => {
+    specificationDraft.page = 0;
+    renderSpecificationReview();
+  });
+  specificationAction.addEventListener("change", updateSpecificationSelection);
+  for (const [button, direction] of [[specificationPrev, -1], [specificationNext, 1]]) {
+    button.addEventListener("click", () => {
+      specificationDraft.page += direction;
+      renderSpecificationReview();
+      if (button.disabled) specificationRows.querySelector("input")?.focus({ preventScroll: true });
+    });
+  }
+  specificationReview.addEventListener("close", () => {
+    if (!specificationReview.open) specificationDraft = null;
+  });
+  specificationApply.addEventListener("click", () => {
+    const selected = specificationDraft.rows.filter(({ included }) => included);
+    if (!selected.length) return;
+    const invalid = selected.find(({ values, badQuantity }) => badQuantity || !(values.family || values.model?.trim()));
+    if (invalid) {
+      specificationFilter.value = invalid.group;
+      const index = specificationDraft.rows.filter(({ group }) => group === invalid.group).indexOf(invalid);
+      specificationDraft.page = Math.floor(index / specificationPageSize);
+      renderSpecificationReview();
+      specificationStatus.textContent = invalid.badQuantity
+        ? "Количество должно быть целым положительным числом или пустым."
+        : "Укажите тип или модель позиции, либо снимите её отметку.";
+      const row = specificationRows.children[index % specificationPageSize];
+      const input = row.querySelector(invalid.badQuantity ? "[name=quantity]" : "[name=model]");
+      input.focus();
+      return;
+    }
+    const systems = selected.map(({ values }) => Object.fromEntries(specificationRowFields.flatMap((key) => {
+      const value = String(values[key] ?? "").trim();
+      return value ? [[key, key === "quantity" ? Number(value) : value]] : [];
+    })));
+    if (specificationAction.value === "replace") {
+      const hasCurrent = readItems().length || Array.from(rows.values()).some(({ workInput }) => workInput.value.trim());
+      if (hasCurrent && !window.confirm("Заменить текущий список оборудования? Существующие карточки и их детали будут удалены.")) return;
+      rows.clear();
+      assetList.replaceChildren();
+      coverageList.replaceChildren();
+    }
+    const { writes, kept } = planIntake({ systems, info: {}, sla: {}, economy: {}, variants: [] });
+    for (const write of writes) write();
+    if (readItems().length > specificationPageSize) {
+      for (const asset of rows.keys()) asset.querySelector("details").open = false;
+    }
+    intakeQuestions = [...new Set([...intakeQuestions, ...specificationDraft.questions])].slice(0, 20);
+    form.querySelector("#proposal-intake-questions").open = Boolean(intakeQuestions.length);
+    dirty = true;
+    specificationReview.close();
+    showStep(0, { validate: false });
+    showFileStatus(kept.length
+      ? "Импорт завершён. Уже заполненные поля в совпадающих карточках сохранены."
+      : "Выбранные позиции перенесены в конструктор.");
+  });
+
+  globalThis.ServicePilotProposalReview = {
+    open: (data, { source } = {}) => source === "file" ? openSpecificationReview(data) : reviewIntake(data),
+  };
   intakeDialog.querySelector("#proposal-intake-close").addEventListener("click", () => intakeDialog.close());
   intakeDialog.addEventListener("close", () => {
     if (!intakeDialog.open) reviewedIntake = null;
@@ -1309,12 +1485,12 @@
   });
 
   function serviceSnapshot(data, model) {
-    const { items, targets, variants, ...base } = data;
-    const { decision, comparable, coverage, costs, unspecified } = model;
+    const { customer, scopeNote, monitoring, monitoringDetails, items, targets, variants } = data;
+    const { decision, coverage, unspecified } = model;
     return {
-      ...base, учебныйПример: example,
+      customer, scopeNote, monitoring, monitoringDetails, учебныйПример: example,
       items: items.map((item) => Object.fromEntries(Object.entries(item).filter(([, value]) => value !== "" && value !== null))),
-      targets, variants, decision, comparable, coverage, estimates: costs.estimates, unspecified,
+      targets, variants, coverage, unspecified, decision: { choice: decision.choice, candidate: decision.candidate },
     };
   }
 
@@ -1324,7 +1500,7 @@
     const model = buildProposal(data);
     const { economy } = data;
     serviceReviewContent.replaceChildren(
-      element("p", "После подтверждения эти сведения будут обработаны AI. Если условия или цифры нужно поправить, вернитесь к редактированию."),
+      element("p", "После подтверждения AI подготовит состав работ и обоснование SLA. Затраты и сравнение рассчитает приложение. Чтобы исправить данные, вернитесь к редактированию."),
       labelledReason("Заказчик или проект", data.customer || "Уточняется"),
       element("h3", `Системы · ${model.assets.length}`),
       list(model.assets.map(({ title, item }) => `${title} · ${item.quantity ?? "количество уточняется"}${item.location ? ` · ${item.location}` : ""}${item.process ? ` · процесс: ${item.process}` : ""}${item.impact ? ` · ${item.impact}` : ""}${item.work ? ` · работы: ${item.work}` : ""}`)),

@@ -476,3 +476,48 @@
 @media screen and (min-width: 731px) {
   .proposal-sidebar { top: 158px; }
 }
+
+#specification-review {
+  width: min(940px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: hidden;
+}
+#specification-review[open] { display: flex; flex-direction: column; }
+#specification-review > .equipment-header { flex: none; margin: 0; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.spec-review-scroll { min-height: 0; padding: 14px 18px; overflow: auto; overscroll-behavior: contain; }
+.spec-review-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.spec-review-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: none;
+  gap: 5px 12px;
+  align-items: center;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  background: #f5faf9;
+}
+.spec-review-pagination { display: flex; flex-wrap: wrap; align-items: center; grid-column: 1 / -1; gap: 6px; font-size: .85rem; }
+.spec-review-pagination[hidden], #specification-review [hidden] { display: none; }
+.spec-review-footer p { margin: 0; }
+#specification-review-questions { margin-bottom: 10px; }
+#specification-review-questions ul { margin: 8px 0 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
+.spec-review-fields {
+  display: grid;
+  grid-template-columns: 1.05fr .85fr 1.45fr .55fr 1fr;
+  gap: 8px;
+}
+#specification-review .spec-review-check { display: flex; align-items: center; gap: 7px; margin: 4px 0 7px; }
+#specification-review .spec-review-check input { width: auto; min-height: 0; }
+#specification-review :is(input, select) { min-width: 0; }
+@media (max-width: 640px) {
+  #specification-review > .equipment-header, .spec-review-scroll, .spec-review-footer { padding-inline: 10px; }
+  .spec-review-footer { grid-template-columns: minmax(0, 1fr); }
+  .spec-review-footer .proposal-primary { justify-self: stretch; }
+  .spec-review-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spec-review-fields > label:nth-child(3) { grid-column: 1 / -1; }
+}
+
+.proposal-asset-details > summary { cursor: pointer; color: #14594f; font-weight: 680; overflow-wrap: anywhere; }
+.proposal-asset-details[open] > summary { margin-bottom: 8px; }
+.proposal-asset-details > [data-remove-asset] { margin-top: 11px; }

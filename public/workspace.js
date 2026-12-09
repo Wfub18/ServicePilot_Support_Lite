@@ -114,7 +114,7 @@
       const data = await request("specification", { file: { name: file.name, base64 } }, {
         signal: controller.signal, onRetry: () => { status.textContent = "AI повторяет запрос…"; },
       });
-      if (!data.systems.length) {
+      if (!data.systems.length && !data.components?.length) {
         status.textContent = ["В файле не удалось выделить позиции. Проверьте читаемость или заполните форму вручную.", ...data.questions].join(" ");
         return;
       }

@@ -407,15 +407,54 @@
         <h2 id="specification-title">Загрузить спецификацию</h2>
         <button type="button" class="equipment-button" data-workspace-close>Закрыть</button>
       </header>
-      <p class="dialog-note">Подойдёт файл, где указаны типы оборудования и количество. После разбора проверьте распознанные строки, затем отредактируйте их в конструкторе.</p>
+      <p class="dialog-note">Загрузите спецификацию. Перед переносом выберите базовые системы и поправьте модели, количество и площадки.</p>
       <form id="specification-form">
         <label class="proposal-field">Файл спецификации
           <input type="file" id="specification-file" required accept=".xls,.xlsx,.doc,.docx,.pdf,.jpg,.jpeg,.png,.webp,.csv,.tsv,.txt,.rtf,.odt" />
         </label>
-        <p class="proposal-help">Один файл до 3 МБ, до 60 позиций за раз. В Excel проверьте все листы, а в скане — разборчивость таблицы. Файл будет отправлен в AI для разбора.</p>
+        <p class="proposal-help">Один файл до 3 МБ. За раз можно извлечь до 60 базовых позиций. Если список больше, импортируйте его по листам или площадкам. Файл будет отправлен в AI для разбора.</p>
         <button class="proposal-primary" type="submit">Разобрать файл с AI</button>
         <p class="proposal-help" id="specification-status" role="status"></p>
       </form>
+    </dialog>
+
+    <dialog id="specification-review" class="equipment-dialog" aria-labelledby="specification-review-title">
+      <header class="equipment-header">
+        <h2 id="specification-review-title">Проверьте позиции из файла</h2>
+        <button type="button" class="equipment-button" data-workspace-close>Закрыть</button>
+      </header>
+      <div class="spec-review-scroll">
+        <p class="dialog-note" id="specification-review-note">Можно поправить поля прямо здесь. Снимите отметку с лишних строк.</p>
+        <div class="spec-review-tools">
+          <label class="proposal-field">Показать
+            <select id="specification-review-filter">
+              <option value="systems">Базовые системы</option>
+              <option value="components">Комплектующие и доп. позиции</option>
+            </select>
+          </label>
+          <label class="proposal-field">Перенос в конструктор
+            <select id="specification-review-action">
+              <option value="merge">Дополнить текущий список</option>
+              <option value="replace">Заменить список оборудования</option>
+            </select>
+          </label>
+        </div>
+        <p class="proposal-help" id="specification-review-help"></p>
+        <details class="proposal-disclosure" id="specification-review-questions" hidden>
+          <summary>Что сверить с файлом</summary>
+          <ul></ul>
+        </details>
+        <div id="specification-review-rows" class="proposal-stack"></div>
+      </div>
+      <footer class="spec-review-footer">
+        <div class="spec-review-pagination" aria-label="Страницы списка">
+          <button type="button" class="equipment-button" id="specification-review-prev" aria-label="Предыдущая страница">Назад</button>
+          <span id="specification-review-page"></span>
+          <button type="button" class="equipment-button" id="specification-review-next" aria-label="Следующая страница">Далее</button>
+        </div>
+        <p id="specification-review-status" class="proposal-help" role="status"></p>
+        <button type="button" class="proposal-primary" id="specification-review-apply">Применить и открыть конструктор</button>
+      </footer>
     </dialog>
 
     <dialog id="service-proposal-dialog" class="equipment-dialog" aria-labelledby="service-proposal-title">
@@ -440,58 +479,61 @@
     <template id="proposal-asset-template">
       <fieldset class="proposal-subcard">
         <legend></legend>
-        <div class="proposal-fields">
-          <label class="proposal-field proposal-field-wide">Тип системы
-            <select name="family"><option value="">Выберите тип</option></select>
-            <small data-family-hint>Выберите группу, чтобы увидеть вопросы по этому оборудованию.</small>
-          </label>
-          <label class="proposal-field">Производитель
-            <input name="vendor" maxlength="100" autocomplete="off" />
-            <datalist data-equipment-vendors></datalist>
-          </label>
-          <label class="proposal-field">Модель или название сервиса
-            <input name="model" maxlength="160" autocomplete="off" />
-            <datalist data-equipment-models></datalist>
-          </label>
-          <small class="proposal-field-wide" data-equipment-hint>Выберите группу для подсказок. Любое название можно ввести вручную.</small>
-          <label class="proposal-field">Количество
-            <input name="quantity" type="number" min="1" max="1000000" step="1" inputmode="numeric" />
-          </label>
-          <label class="proposal-field">Площадка
-            <input name="location" maxlength="160" placeholder="Город и площадка" />
-          </label>
-          <label class="proposal-field">Зависимый процесс
-            <input name="process" maxlength="200" placeholder="Например, отгрузка заказов" />
-          </label>
-          <label class="proposal-field">Влияние отказа
-            <select name="severity">
-              <option value="unknown">Нужно выяснить</option>
-              <option value="stop">Останавливает процесс</option>
-              <option value="degraded">Затрудняет работу</option>
-            </select>
-          </label>
-          <label class="proposal-field proposal-field-wide">Последствия отказа и доступный обход
-            <small>Укажите, что именно остановится, чем можно временно заменить систему и на какой срок.</small>
-            <textarea name="impact" maxlength="600" rows="2"></textarea>
-          </label>
-          <label class="proposal-field">Резерв или обход
-            <select name="fallback">
-              <option value="unknown">Неизвестно</option>
-              <option value="tested">Проверен</option>
-              <option value="untested">Есть, требуется проверка</option>
-              <option value="none">Отсутствует</option>
-            </select>
-          </label>
-          <label class="proposal-field">Гарантия или контракт
-            <select name="contract">
-              <option value="unknown">Неизвестно</option>
-              <option value="active">Действует</option>
-              <option value="ending">Скоро заканчивается</option>
-              <option value="expired">Закончился</option>
-            </select>
-          </label>
-        </div>
-        <button type="button" class="equipment-button" data-remove-asset title="Убрать эту систему и её оценки покрытия из расчёта">Удалить систему</button>
+        <details class="proposal-asset-details" open>
+          <summary>Поля системы</summary>
+          <div class="proposal-fields">
+            <label class="proposal-field proposal-field-wide">Тип системы
+              <select name="family"><option value="">Выберите тип</option></select>
+              <small data-family-hint>Выберите группу, чтобы увидеть вопросы по этому оборудованию.</small>
+            </label>
+            <label class="proposal-field">Производитель
+              <input name="vendor" maxlength="100" autocomplete="off" />
+              <datalist data-equipment-vendors></datalist>
+            </label>
+            <label class="proposal-field">Модель или название сервиса
+              <input name="model" maxlength="160" autocomplete="off" />
+              <datalist data-equipment-models></datalist>
+            </label>
+            <small class="proposal-field-wide" data-equipment-hint>Выберите группу для подсказок. Любое название можно ввести вручную.</small>
+            <label class="proposal-field">Количество
+              <input name="quantity" type="number" min="1" max="1000000" step="1" inputmode="numeric" />
+            </label>
+            <label class="proposal-field">Площадка
+              <input name="location" maxlength="160" placeholder="Город и площадка" />
+            </label>
+            <label class="proposal-field">Зависимый процесс
+              <input name="process" maxlength="200" placeholder="Например, отгрузка заказов" />
+            </label>
+            <label class="proposal-field">Влияние отказа
+              <select name="severity">
+                <option value="unknown">Нужно выяснить</option>
+                <option value="stop">Останавливает процесс</option>
+                <option value="degraded">Затрудняет работу</option>
+              </select>
+            </label>
+            <label class="proposal-field proposal-field-wide">Последствия отказа и доступный обход
+              <small>Укажите, что именно остановится, чем можно временно заменить систему и на какой срок.</small>
+              <textarea name="impact" maxlength="600" rows="2"></textarea>
+            </label>
+            <label class="proposal-field">Резерв или обход
+              <select name="fallback">
+                <option value="unknown">Неизвестно</option>
+                <option value="tested">Проверен</option>
+                <option value="untested">Есть, требуется проверка</option>
+                <option value="none">Отсутствует</option>
+              </select>
+            </label>
+            <label class="proposal-field">Гарантия или контракт
+              <select name="contract">
+                <option value="unknown">Неизвестно</option>
+                <option value="active">Действует</option>
+                <option value="ending">Скоро заканчивается</option>
+                <option value="expired">Закончился</option>
+              </select>
+            </label>
+          </div>
+          <button type="button" class="equipment-button" data-remove-asset title="Убрать эту систему и её оценки покрытия из расчёта">Удалить систему</button>
+        </details>
       </fieldset>
     </template>
 

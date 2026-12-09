@@ -414,10 +414,51 @@ test("specification import sends allowed files using the correct input and retur
   });
 });
 
-test("proposal drafting keeps the selected model and filters model-generated prices", async (t) => {
+test("specification import separates configured servers from component lines and flags lengthy results", async (t) => {
+  const partModels = [
+    "Intel Xeon-Silver 4214 Processor Kit",
+    "HPE 16GB Registered Smart Memory Kit",
+    "HPE 480GB SATA SSD",
+    "HPE 10TB SATA Business Critical HDD",
+    "HPE Smart Array P816i-a Modular Controller",
+    "HPE SN1100Q Dual Port Host Bus Adapter",
+    "HPE Ethernet 10Gb 2-port SFP+ Adapter",
+    "HPE 800W Flex Slot Power Supply Kit",
+    "HPE 2U Easy Install Rail Kit",
+  ];
+  const baseModels = [
+    "HPE ProLiant DL380 Gen10 12LFF CTO Server",
+    "HPE MSA 2060 SAS 2U SSD Storage Array",
+    "APC Smart-UPS Uninterruptible Power Supply",
+  ];
+  const output = {
+    systems: [
+      ...baseModels.map((model, index) => ({ model, family: "compute", quantity: index === 0 ? 4 : 1 })),
+      ...partModels.map((model) => ({ model, family: "compute", quantity: 24 })),
+    ],
+    components: [{ model: "Комплект крепежа", quantity: 1 }],
+    truncated: true,
+  };
+  const handler = createChatHandler({ fetchImplementation: async () => new Response(JSON.stringify({
+    status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
+  })) });
+  await withServer(t, handler, async (request) => {
+    const file = { name: "rack.xlsx", base64: Buffer.from("504b0304", "hex").toString("base64") };
+    const res = await request({ path: "/api/chat?mode=specification",
+      body: JSON.stringify({ mode: "specification", file }) });
+    const { data } = JSON.parse(res.text);
+    assert.deepEqual(data.systems.map(({ model }) => model), baseModels);
+    assert.equal(data.systems[0].quantity, 4);
+    assert.deepEqual(data.components.map(({ model }) => model), ["Комплект крепежа", ...partModels]);
+    assert.match(data.questions.join(" "), /Список может быть неполным/);
+  });
+});
+
+test("proposal drafting keeps the selected model and discards generated economic conclusions", async (t) => {
   const handler = createChatHandler({ fetchImplementation: async (_url, { body }) => {
     const { instructions, input, store } = JSON.parse(body);
     assert.match(instructions, /по подтверждённым пользователем сведениям/);
+    assert.match(instructions, /Экономическое обоснование строит приложение/);
     assert.equal(input[0].role, "developer");
     assert.match(input[0].content, /JSON/);
     assert.deepEqual(input.slice(1), messages);
@@ -426,7 +467,7 @@ test("proposal drafting keeps the selected model and filters model-generated pri
       status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({
         supportModel: "outsourcing", included: ["Мониторинг СХД", "Цена 1000 рублей"],
         slaReason: "Отказ хранилища останавливает отгрузку.",
-        economics: "Стоимость 1500 ₽", questions: ["Проверить срок доставки запчастей"],
+        economics: "У текущей схемы более высокие прямые и аварийные затраты.", questions: ["Проверить срок доставки запчастей"],
       }) }] }],
     }));
   } });
@@ -435,7 +476,7 @@ test("proposal drafting keeps the selected model and filters model-generated pri
     assert.equal(res.status, 200);
     assert.deepEqual(JSON.parse(res.text), { type: "service-proposal", data: {
       supportModel: "hybrid", included: ["Мониторинг СХД"], slaReason: "Отказ хранилища останавливает отгрузку.",
-      economics: "", questions: ["Проверить срок доставки запчастей"],
+      questions: ["Проверить срок доставки запчастей"],
     } });
   });
 });
