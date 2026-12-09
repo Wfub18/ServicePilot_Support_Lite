@@ -1302,7 +1302,6 @@
   const exitDialog = document.querySelector("#workspace-exit-dialog");
   const exitStatus = exitDialog.querySelector("#workspace-exit-status");
   const exitSave = exitDialog.querySelector("#workspace-exit-save");
-  const resume = document.querySelector("#workspace-resume");
   document.querySelector("#workspace-exit").addEventListener("click", () => {
     exitStatus.textContent = "";
     exitSave.hidden = !consultationState().active && !dirty;
@@ -1311,8 +1310,9 @@
   });
   exitSave.addEventListener("click", () => saveDraft((message) => { exitStatus.textContent = message; }));
   exitDialog.querySelector("#workspace-exit-confirm").addEventListener("click", () => {
-    resume.hash = location.hash || "home";
     exitDialog.close();
+    startNewCalculation({ focus: false });
+    window.close();
     globalThis.ServicePilotWorkspace.show("finished", { focus: true });
   });
   form.querySelector("#proposal-exit-example").addEventListener("click", exitExample);
@@ -1747,8 +1747,28 @@
         ].filter(Boolean)),
       );
     });
-    serviceDialog.showModal();
-    serviceReviewContent.scrollTop = 0;
+    openProposalFlowDialog(serviceDialog);
+  }
+
+  function openProposalFlowDialog(dialog) {
+    const viewport = window.visualViewport;
+    const fitViewport = () => {
+      dialog.style.setProperty("--flow-viewport-top", `${viewport?.offsetTop ?? 0}px`);
+      dialog.style.setProperty("--flow-viewport-left", `${viewport?.offsetLeft ?? 0}px`);
+      dialog.style.setProperty("--flow-viewport-height", `${viewport?.height ?? window.innerHeight}px`);
+      dialog.style.setProperty("--flow-viewport-width", `${viewport?.width ?? window.innerWidth}px`);
+    };
+    fitViewport();
+    dialog.showModal();
+    dialog.querySelector(".proposal-flow-scroll").scrollTop = 0;
+    window.addEventListener("resize", fitViewport);
+    viewport?.addEventListener("resize", fitViewport);
+    viewport?.addEventListener("scroll", fitViewport);
+    dialog.addEventListener("close", () => {
+      window.removeEventListener("resize", fitViewport);
+      viewport?.removeEventListener("resize", fitViewport);
+      viewport?.removeEventListener("scroll", fitViewport);
+    }, { once: true });
   }
 
   async function sendServiceProposal() {
@@ -2200,9 +2220,8 @@
     wordSections = offerDocumentSections(data, buildProposal(data), serviceDraft.result);
     wordStatus.textContent = "";
     renderWordPreview();
-    wordDialog.showModal();
-    wordDialog.querySelector(".offer-word-scroll").scrollTop = 0;
-    wordForm.elements.customer.focus();
+    openProposalFlowDialog(wordDialog);
+    wordForm.elements.customer.focus({ preventScroll: true });
   });
   wordForm.addEventListener("submit", (event) => event.preventDefault());
   wordForm.addEventListener("input", () => {
@@ -2256,6 +2275,18 @@
   }
   form.querySelector("#proposal-print").addEventListener("click", printProposal);
   form.querySelector("#proposal-print-preview").addEventListener("click", printProposal);
+
+  const proposalViewport = window.visualViewport;
+  if (proposalViewport) {
+    function updateStepControlsInset() {
+      const bottomInset = window.innerHeight - proposalViewport.height - proposalViewport.offsetTop;
+      form.style.setProperty("--proposal-bottom-inset", `${Math.max(0, bottomInset)}px`);
+    }
+    proposalViewport.addEventListener("resize", updateStepControlsInset);
+    proposalViewport.addEventListener("scroll", updateStepControlsInset);
+    window.addEventListener("resize", updateStepControlsInset);
+    updateStepControlsInset();
+  }
 
   reset();
   showStep(0, { focus: false });

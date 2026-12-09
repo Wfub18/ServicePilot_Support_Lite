@@ -237,10 +237,6 @@
                 <footer class="proposal-actions" aria-label="Действия в конце шага">
                   <p id="proposal-next-hint" class="proposal-next-hint" aria-live="polite"></p>
                   <div class="proposal-controls">
-                    <button class="proposal-primary" id="proposal-next" title="Перейти к следующему шагу с введёнными данными" type="button" aria-describedby="proposal-next-hint">Перейти к условиям поддержки</button>
-                    <button class="proposal-primary" type="button" id="service-proposal-review" title="Показать данные для проверки перед отправкой в AI" aria-describedby="proposal-next-hint" hidden>Подготовить предложение с AI</button>
-                    <button class="proposal-primary" type="button" id="proposal-word" title="Открыть реквизиты и предпросмотр перед выгрузкой DOCX" aria-describedby="proposal-next-hint" hidden>Предпросмотр и Word</button>
-                    <button class="equipment-button" id="proposal-back" title="Вернуться на предыдущий шаг с сохранением введённых данных" type="button" hidden>Назад</button>
                     <button class="equipment-button" id="proposal-step-advice" title="Открыть общий чат с черновиком вопроса по текущему шагу" type="button" aria-describedby="proposal-advice-hint">Совет AI по шагу</button>
                     <button class="equipment-button" type="button" id="proposal-discuss" title="Обсудить готовое предложение в отдельном диалоге" aria-describedby="proposal-next-hint" hidden>Обсудить с AI</button>
                   </div>
@@ -264,6 +260,12 @@
                     </div>
                   </details>
                 </footer>
+                <div class="proposal-controls proposal-step-controls" role="group" aria-label="Основные действия шага">
+                  <button class="proposal-primary" id="proposal-next" title="Перейти к следующему шагу с введёнными данными" type="button" aria-describedby="proposal-next-hint">Перейти к условиям поддержки</button>
+                  <button class="proposal-primary" type="button" id="service-proposal-review" title="Показать данные для проверки перед отправкой в AI" aria-describedby="proposal-next-hint" hidden>Подготовить предложение с AI</button>
+                  <button class="proposal-primary" type="button" id="proposal-word" title="Открыть реквизиты и предпросмотр перед выгрузкой DOCX" aria-describedby="proposal-next-hint" hidden>Предпросмотр и Word</button>
+                  <button class="equipment-button" id="proposal-back" title="Вернуться на предыдущий шаг с сохранением введённых данных" type="button" hidden>Назад</button>
+                </div>
               </div>
 
               <aside class="proposal-sidebar" aria-label="Черновик и сводка предложения">
@@ -518,7 +520,11 @@
     <dialog id="offer-word-dialog" class="equipment-dialog proposal-flow-dialog" aria-labelledby="offer-word-title">
       <header class="equipment-header">
         <h2 id="offer-word-title">Предпросмотр предложения Word</h2>
-        <button type="button" class="equipment-button" data-workspace-close title="Вернуться к итоговому шагу конструктора">К предложению</button>
+        <div class="workspace-inline-actions proposal-flow-actions">
+          <button type="button" class="equipment-button" data-workspace-close title="Вернуться к итоговому шагу конструктора">К предложению</button>
+          <button type="button" class="proposal-primary" id="offer-word-download" title="Сохранить редактируемый документ Word на диск">Выгрузить Word (.docx)</button>
+        </div>
+        <p id="offer-word-status" class="proposal-help" role="status"></p>
       </header>
       <div class="offer-word-scroll proposal-flow-scroll" tabindex="0" role="region" aria-label="Реквизиты и предпросмотр документа">
         <form id="offer-word-form">
@@ -534,10 +540,6 @@
         </form>
         <article class="offer-word-paper" id="offer-word-preview" aria-label="Вид документа"></article>
       </div>
-      <footer class="proposal-flow-footer">
-        <p id="offer-word-status" class="proposal-help" role="status"></p>
-        <button type="button" class="proposal-primary" id="offer-word-download" title="Сохранить редактируемый документ Word на диск">Выгрузить Word (.docx)</button>
-      </footer>
     </dialog>
 
     <dialog id="offer-discussion" class="equipment-dialog" aria-labelledby="offer-discussion-title">
@@ -584,25 +586,25 @@
     <dialog id="service-proposal-dialog" class="equipment-dialog proposal-flow-dialog" aria-labelledby="service-proposal-title">
       <header class="equipment-header">
         <h2 id="service-proposal-title">Проверка перед отправкой AI</h2>
-        <button type="button" class="equipment-button" data-workspace-close>Вернуться к редактированию</button>
+        <div class="workspace-inline-actions proposal-flow-actions">
+          <button type="button" class="equipment-button" data-workspace-close>Вернуться к редактированию</button>
+          <button class="proposal-primary" id="service-proposal-send" type="button">Данные верны · подготовить предложение</button>
+        </div>
       </header>
       <div id="service-review-content" class="proposal-flow-scroll" tabindex="0" role="region" aria-label="Данные для проверки"></div>
-      <footer class="proposal-flow-footer">
-        <button class="proposal-primary" id="service-proposal-send" type="button">Данные верны · подготовить предложение</button>
-      </footer>
     </dialog>
 
     <main id="finished" data-workspace-view class="workspace-main" hidden>
       <div class="workspace-section-head">
         <h1>Работа завершена</h1>
-        <p>Эту вкладку можно закрыть. Пока она открыта, можно вернуться к расчёту.</p>
-        <a href="#home" class="proposal-primary" id="workspace-resume">Вернуться к работе</a>
+        <p>Расчёт и переписка в этой вкладке очищены. Если вкладка осталась открыта, закройте её крестиком или клавишами Ctrl+W (⌘W на Mac).</p>
+        <a href="#home" class="proposal-primary">Открыть ServicePilot заново</a>
       </div>
     </main>
 
     <dialog id="workspace-exit-dialog" class="equipment-dialog" aria-labelledby="workspace-exit-title">
       <header class="equipment-header"><h2 id="workspace-exit-title">Завершить работу?</h2></header>
-      <p class="dialog-note">Скачайте черновик, если хотите открыть расчёт позже. Готовое предложение Word скачивается отдельно на шаге «Предложение».</p>
+      <p class="dialog-note">Подтверждение очистит расчёт и переписку и закроет вкладку, если браузер разрешит. Чтобы продолжить расчёт позже, сначала скачайте черновик. Готовый Word сохраняется отдельно на шаге «Предложение».</p>
       <p class="dialog-note" id="workspace-exit-example-note" hidden>Открыт учебный пример. Чтобы скачать свой расчёт, сначала выйдите из примера.</p>
       <div class="workspace-inline-actions">
         <button type="button" class="equipment-button" data-workspace-close autofocus>Продолжить работу</button>

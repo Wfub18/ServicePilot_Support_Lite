@@ -557,13 +557,29 @@
   background: #f2faf7;
 }
 .proposal-actions .proposal-controls { margin: 0; padding: 0; border: 0; }
+.proposal-actions .proposal-controls:not(:has(button:not([hidden]))) { display: none; }
+.proposal-step-controls {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(var(--proposal-bottom-inset, 0px) + max(8px, env(safe-area-inset-bottom)));
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid #c5dcd5;
+  border-radius: 12px;
+  background: #f2faf7;
+}
+.proposal-step-controls button { min-width: 0; max-width: 100%; }
+.proposal-workarea :is(input, select, textarea) {
+  scroll-margin-block-end: calc(var(--proposal-bottom-inset, 0px) + 108px);
+}
 .proposal-actions :is(.proposal-next-hint, .proposal-help, .proposal-disclosure) { margin: 0; }
 .proposal-next-hint { font-size: .88rem; color: #244952; }
 #proposal-advice-hint { font-size: .79rem; }
 #proposal-more-actions > summary { width: fit-content; min-height: 32px; padding-block: 5px; }
 #proposal-more-actions > div { margin-block: 4px; }
 #proposal-more-actions .proposal-export { padding-top: 6px; border-top: 1px solid #c5dcd5; }
-.proposal-actions :is(.proposal-primary, .equipment-button):disabled {
+.proposal-actions :is(.proposal-primary, .equipment-button):disabled,
+.proposal-step-controls button:disabled {
   opacity: .58;
   cursor: default;
 }
@@ -587,14 +603,18 @@
 #proposal-coverage-guide li + li { margin-top: 5px; }
 .proposal-flow-dialog {
   position: fixed;
-  inset: 0;
-  margin: auto;
-  max-height: calc(100vh - 24px);
-  max-height: calc(100dvh - 24px);
+  inset: calc(var(--flow-viewport-top, 0px) + 12px) auto auto
+    calc(var(--flow-viewport-left, 0px) + var(--flow-viewport-width, 100vw) / 2);
+  margin: 0;
+  translate: -50% 0;
+  width: min(var(--flow-dialog-width, 680px), calc(var(--flow-viewport-width, 100vw) - 24px));
+  height: calc(var(--flow-viewport-height, 100vh) - 24px);
+  max-height: none;
   padding: 0;
   overflow: hidden;
 }
-#offer-word-dialog { width: min(940px, calc(100% - 24px)); }
+#offer-word-dialog { --flow-dialog-width: 940px; }
+html:has(.proposal-flow-dialog[open]) { overflow: hidden; }
 .proposal-flow-dialog[open] { display: flex; flex-direction: column; }
 .proposal-flow-dialog > .equipment-header {
   flex: none;
@@ -604,6 +624,9 @@
   padding: 14px 18px;
   border-bottom: 1px solid var(--line);
 }
+.proposal-flow-actions { justify-content: flex-end; max-width: 100%; }
+#offer-word-status { flex: 1 0 100%; margin: 0; }
+#offer-word-status:empty { display: none; }
 .proposal-flow-scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -642,23 +665,11 @@
 .offer-word-table tr:nth-child(even) { background: #f3f8f7; }
 .offer-word-note { font-size: .86rem; color: #425863; }
 .offer-word-paper .offer-signature-line { max-width: 245px; padding-top: 26px; border-bottom: 1px solid #728782; }
-.proposal-flow-footer {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  align-items: center;
-  padding: 10px 18px;
-  border-top: 1px solid var(--line);
-  background: #fff;
-}
-.proposal-flow-footer p { margin: 0; }
 #consultation-recalculate[hidden] { display: none; }
 #consultation-recalculate .workspace-inline-actions { margin-top: 6px; }
 @media (max-width: 580px) {
-  .proposal-flow-dialog > .equipment-header, .proposal-flow-scroll, .proposal-flow-footer { padding-inline: 10px; }
+  .proposal-flow-dialog > .equipment-header, .proposal-flow-scroll { padding-inline: 10px; }
+  .proposal-flow-actions { justify-content: flex-start; }
   .offer-word-fields { grid-template-columns: minmax(0, 1fr); }
-  .proposal-flow-footer button { width: 100%; }
 }
 .proposal-coverage-note { margin: 0; color: #35565b; }
