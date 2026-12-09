@@ -93,10 +93,11 @@ function setup(writeText = async () => {}) {
   const calls = [];
   const logs = [];
   const reviews = [];
+  let canPopulateFromChat = true;
   const context = vm.createContext({
     document: { querySelector: (selector) => elements[selector], createElement: (tag) => new Element(tag) },
     navigator: { clipboard: { writeText } },
-    ServicePilotProposalReview: { open: (data) => reviews.push(data) },
+    ServicePilotProposalReview: { open: (data) => reviews.push(data), canPopulateFromChat: () => canPopulateFromChat },
     AbortController, TextDecoder,
     console: { error: (...args) => logs.push(args) },
     // Intentionally ignores abort: stale results must be harmless even then.
@@ -113,6 +114,11 @@ function setup(writeText = async () => {}) {
   return {
     messages, input, send, button, calls, logs, initial, form: elements["#chat-form"], reviews,
     transfer: () => elements["#chat-to-proposal"].emit("click"),
+    transferButton: elements["#chat-to-proposal"],
+    lockIntake() {
+      canPopulateFromChat = false;
+      vm.runInContext("updateProposalTransferAction()", context);
+    },
     reset: () => button.emit("click"),
     submit(text) { input.value = text; return elements["#chat-form"].emit("submit"); },
     history: () => JSON.parse(vm.runInContext("JSON.stringify(conversation)", context)),
@@ -412,4 +418,19 @@ test("starting a new chat cancels an outstanding proposal extraction", async () 
   await extraction;
   assert.deepEqual(app.reviews, []);
   assert.deepEqual(app.history(), []);
+});
+
+test("a populated constructor hides chat intake and prevents a repeated extraction", async () => {
+  const app = setup();
+  const chat = app.submit("Нужна поддержка серверов");
+  app.calls[0].resolve(reply("Уточните допуск на площадку"));
+  await chat;
+  assert.equal(app.transferButton.disabled, false);
+
+  app.lockIntake();
+  assert.equal(app.transferButton.hidden, true);
+  assert.equal(app.transferButton.disabled, true);
+  await app.transfer();
+  assert.equal(app.calls.length, 1);
+  assert.deepEqual(app.reviews, []);
 });

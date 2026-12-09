@@ -142,7 +142,7 @@
                   <header class="proposal-panel-header">
                     <p class="proposal-step-number">Шаг 1 из 4</p>
                     <h2 tabindex="-1" id="proposal-infra-heading">Опишите инфраструктуру</h2>
-                    <p>Начните с системы, чей отказ влияет на работу. Свяжите её с конкретным бизнес-процессом.</p>
+                    <p>Проверьте позиции после импорта или заполните их вручную. Дополните площадку, зависимый процесс и последствия отказа.</p>
                   </header>
                   <label class="proposal-field">Заказчик или проект <small>Появится в заголовке документа. Можно использовать условное имя.</small>
                     <input name="customer" maxlength="160" placeholder="Например, распределительный центр" autocomplete="off" />
@@ -234,20 +234,27 @@
                   </header>
                   <div class="workspace-confirm" id="service-proposal-actions" hidden>
                     <div><strong>Подготовьте индивидуальное предложение</strong>
-                      <p>Проверьте оборудование и условия. AI предложит объём работ и объяснит SLA. Суммы берутся из введённых данных.</p>
+                      <p>Подтвердите текущие данные конструктора. AI подготовит по ним объём работ и пояснение по SLA. Для изменений вернитесь к нужному шагу.</p>
                     </div>
                     <button class="proposal-primary" type="button" id="service-proposal-review">Проверить и отправить AI</button>
                     <p class="proposal-help" id="service-proposal-status" role="status" hidden></p>
                   </div>
+                  <section id="proposal-followup" class="workspace-confirm" aria-labelledby="proposal-followup-title" hidden>
+                    <h3 id="proposal-followup-title">Что дальше</h3>
+                    <p>Уточните смысл предложения с AI или вернитесь к полям, которые хотите изменить.</p>
+                    <div class="workspace-inline-actions">
+                      <button class="proposal-primary" type="button" id="proposal-discuss">Обсудить это предложение с AI</button>
+                      <button class="equipment-button" type="button" data-offer-step="0">Изменить спецификацию</button>
+                      <button class="equipment-button" type="button" data-offer-step="1">Изменить SLA</button>
+                      <button class="equipment-button" type="button" data-offer-step="2">Уточнить расчёт</button>
+                    </div>
+                  </section>
                   <div id="proposal-summary" class="proposal-report"></div>
                   <div id="proposal-export" class="proposal-export" hidden>
                     <button class="proposal-primary" type="button" id="proposal-print" title="Открыть окно печати, выбрать сохранение в PDF и указать папку" aria-describedby="proposal-print-hint">Сохранить в PDF</button>
                     <button class="equipment-button" type="button" id="proposal-save-document" title="Сохранить итоговое предложение как текстовый файл и выбрать папку, если браузер это позволяет">Сохранить текст на диск</button>
                     <div id="proposal-copy"></div>
                     <p id="proposal-document-status" class="proposal-help" role="status" hidden></p>
-                    <button class="equipment-button" type="button" id="proposal-discuss" title="Подготовить вопрос к AI о рисках и условиях готового предложения" aria-describedby="proposal-discuss-hint">Обсудить с AI</button>
-                    <p class="proposal-help" id="proposal-discuss-hint">Подготовит черновик вопроса о покрытии и рисках. Проверьте текст перед отправкой.</p>
-                    <p id="proposal-discuss-status" role="status" hidden></p>
                     <p class="proposal-help" id="proposal-print-hint">В окне печати браузера выберите «Сохранить как PDF». Текст можно вставить в письмо или документ.</p>
                   </div>
                   <div id="proposal-report" class="proposal-report"></div>
@@ -340,7 +347,7 @@
             <p class="composer-hint" id="draft-status" role="status"></p>
             <div class="chat-proposal-actions">
               <button type="button" class="equipment-button" id="chat-to-proposal" title="Извлечь сведения из отправленных сообщений, проверить их и заполнить форму" aria-describedby="chat-to-proposal-hint" disabled>Заполнить конструктор из диалога</button>
-              <small id="chat-to-proposal-hint">После обсуждения AI разложит сведения по полям и выделит вопросы. Вы проверите результат перед переносом.</small>
+              <small id="chat-to-proposal-hint">Начните новый черновик из диалога. AI подготовит данные для проверки перед первым заполнением.</small>
               <p id="chat-to-proposal-status" role="status" hidden></p>
             </div>
           </section>
@@ -455,6 +462,26 @@
         <p id="specification-review-status" class="proposal-help" role="status"></p>
         <button type="button" class="proposal-primary" id="specification-review-apply">Применить и открыть конструктор</button>
       </footer>
+    </dialog>
+
+    <dialog id="offer-discussion" class="equipment-dialog" aria-labelledby="offer-discussion-title">
+      <header class="equipment-header">
+        <h2 id="offer-discussion-title">Обсуждение текущего предложения</h2>
+        <button type="button" class="equipment-button" data-workspace-close>К предложению</button>
+      </header>
+      <p class="dialog-note" id="offer-discussion-context"></p>
+      <p class="dialog-note">AI видит данные этой версии. Ответы можно добавить как примечания. Оборудование, SLA и расчёт редактируются в конструкторе.</p>
+      <div id="offer-discussion-messages" role="log" aria-label="Обсуждение" class="proposal-stack"></div>
+      <form id="offer-discussion-form">
+        <label class="proposal-field">Ваш вопрос
+          <textarea id="offer-discussion-question" rows="2" maxlength="1600" placeholder="Например, что стоит проверить у поставщика перед подписанием?" required></textarea>
+        </label>
+        <div class="workspace-inline-actions">
+          <button type="submit" class="proposal-primary">Спросить AI</button>
+          <button type="button" class="equipment-button" data-workspace-close>Вернуться к предложению</button>
+        </div>
+        <p id="offer-discussion-status" class="proposal-help" role="status"></p>
+      </form>
     </dialog>
 
     <dialog id="service-proposal-dialog" class="equipment-dialog" aria-labelledby="service-proposal-title">

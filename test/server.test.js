@@ -520,3 +520,37 @@ test("document workflow reports safe failure stages without logging the document
     assert.deepEqual(logs, []);
   });
 });
+
+test("offer discussion receives a separate snapshot and returns text without extraction", async (t) => {
+  const snapshot = JSON.stringify({ items: [{ model: "3PAR 8400", quantity: 2 }],
+    targets: { reaction: { value: 30 }, recovery: { value: 2 } } });
+  const conversation = [
+    { role: "user", content: "Что уточнить по P1?" },
+    { role: "assistant", content: "Уточнить начало отсчёта." },
+    { role: "user", content: "Что ещё спросить?" },
+  ];
+  const reply = "Уточните процедуру эскалации. Реакция P1 — 30 минут. Условия восстановления — отдельный пункт.";
+  let calls = 0;
+  const handler = createChatHandler({ fetchImplementation: async (_url, { body }) => {
+    const data = JSON.parse(body);
+    calls++;
+    assert.match(data.instructions, /Не спрашивай повторно/);
+    assert.deepEqual(data.input, [
+      { role: "user", content: `Справочные данные текущего предложения:\n${snapshot}` },
+      ...conversation,
+    ]);
+    assert.equal(data.text, undefined);
+    assert.equal(data.store, false);
+    return new Response(JSON.stringify({
+      status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: reply }] }],
+    }));
+  } });
+  await withServer(t, handler, async (request) => {
+    const data = { mode: "offer-review", messages: conversation };
+    const result = await request({ body: JSON.stringify({ ...data, context: snapshot }) });
+    assert.deepEqual(JSON.parse(result.text), { type: "offer-review", data: { reply } });
+    assert.equal((await request({ body: JSON.stringify(data) })).status, 400);
+    assert.equal((await request({ body: JSON.stringify({ ...data, context: snapshot, messages: conversation.slice(0, 2) }) })).status, 400);
+    assert.equal(calls, 1);
+  });
+});

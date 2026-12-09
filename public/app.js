@@ -640,12 +640,24 @@ function resizeInput() {
   input.style.height = `${Math.min(input.scrollHeight, 132)}px`;
 }
 
+const transferHint = document.querySelector("#chat-to-proposal-hint");
+const initialTransferHint = transferHint?.textContent;
+
+function updateProposalTransferAction() {
+  if (!transferButton) return;
+  const canPopulate = globalThis.ServicePilotProposalReview?.canPopulateFromChat?.() ?? true;
+  transferButton.hidden = !canPopulate;
+  transferButton.disabled = !canPopulate || isSending || !conversation.some(({ role }) => role === "user");
+  if (transferHint) transferHint.textContent = canPopulate ? initialTransferHint
+    : "Конструктор уже заполнен. Вернитесь к его редактированию, затем подготовьте предложение на последнем шаге.";
+}
+
 function setSending(value) {
   isSending = value;
   input.disabled = value;
   sendButton.disabled = value;
   sendButton.setAttribute("aria-busy", String(value));
-  if (transferButton) transferButton.disabled = value || !conversation.some(({ role }) => role === "user");
+  updateProposalTransferAction();
 }
 
 async function sendMessage(text) {
@@ -714,7 +726,8 @@ async function sendMessage(text) {
 }
 
 async function extractProposalFromChat() {
-  if (isSending || !conversation.some(({ role }) => role === "user")) return;
+  if (isSending || !conversation.some(({ role }) => role === "user") ||
+      globalThis.ServicePilotProposalReview?.canPopulateFromChat?.() === false) return;
   const id = ++requestId;
   const controller = new AbortController();
   activeController = controller;

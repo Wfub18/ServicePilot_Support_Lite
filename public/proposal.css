@@ -521,3 +521,22 @@
 .proposal-asset-details > summary { cursor: pointer; color: #14594f; font-weight: 680; overflow-wrap: anywhere; }
 .proposal-asset-details[open] > summary { margin-bottom: 8px; }
 .proposal-asset-details > [data-remove-asset] { margin-top: 11px; }
+
+#proposal-followup h3 { margin: 0; }
+#offer-discussion-messages {
+  max-height: min(45dvh, 360px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 12px;
+}
+#offer-discussion-messages p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#offer-discussion .workspace-inline-actions { margin-top: 8px; }
+#offer-discussion-form textarea { resize: vertical; }
+.offer-discussion-answer { background: #eaf5f2; }
+.offer-discussion-answer .equipment-button { justify-self: start; }
+@media print {
+  .proposal-printing #proposal-followup { display: none; }
+}
+.offer-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#chat-to-proposal[hidden] { display: none; }

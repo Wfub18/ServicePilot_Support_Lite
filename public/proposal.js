@@ -56,6 +56,9 @@
   let proposalText = "";
   let serviceDraft;
   let serviceController;
+  let offerDiscussion;
+  let offerReviewController;
+  const maxOfferNotes = 12;
   const monitoringLabels = { required: "Нужен", optional: "Желателен", none: "Не нужен" };
   const serviceActions = form.querySelector("#service-proposal-actions");
   const serviceReview = form.querySelector("#service-proposal-review");
@@ -63,6 +66,7 @@
   const serviceDialog = document.querySelector("#service-proposal-dialog");
   const serviceReviewContent = serviceDialog.querySelector("#service-review-content");
   let periodEdited = false;
+  let intakeStarted = false;
   let equipmentListSequence = 0;
   const rows = new Map();
 
@@ -340,6 +344,8 @@
       updateStatusControls(row.statuses, names, `Система ${count}`);
     }
     const items = readItems();
+    if (items.length) intakeStarted = true;
+    updateProposalTransferAction();
     form.querySelector("#proposal-no-coverage").hidden = items.length > 0;
     const targets = readTargets();
     for (const { id, input, statuses } of targetFields) {
@@ -590,6 +596,7 @@
     const model = buildProposal(data);
     const { assets, targets, coverage, costs, decision, variants, comparable, unspecified, excluded } = model;
     serviceActions.hidden = !assets.length;
+    form.querySelector("#proposal-followup").hidden = !assets.length;
     const currentDraft = serviceDraft?.key === JSON.stringify(data) ? serviceDraft.result : null;
     serviceReview.textContent = currentDraft ? "Перепроверить и обновить проект AI" : "Проверить и отправить AI";
     if (!currentDraft && !serviceController) serviceStatus.hidden = true;
@@ -692,6 +699,17 @@
     }
     services.append(element("p", "Предложение можно использовать для запроса цены и уточнения договора. Доступность работ и условия по конкретным моделям подтверждает исполнитель."));
     if (intakeQuestions.length) section("Что нужно уточнить после переноса").append(list(intakeQuestions));
+    if (offerDiscussion?.key === offerKey(data)) {
+      const notes = offerDiscussion.turns.filter(({ included }) => included);
+      if (notes.length) {
+        const card = section("Примечания к предложению");
+        for (const { question, reply } of notes) {
+          const note = element("div", "", "offer-discussion-answer proposal-block");
+          note.append(element("strong", question), element("p", reply, "offer-note-text"));
+          card.append(note);
+        }
+      }
+    }
     proposalText = [summary.innerText, report.innerText].join("\n\n");
     const actions = createCopyActions(proposalText, {
       buttonLabel: "Скопировать текст",
@@ -733,6 +751,8 @@
   }
 
   function reset() {
+    offerReviewController?.abort();
+    offerDiscussion = undefined;
     serviceController?.abort();
     serviceDraft = undefined;
     serviceStatus.hidden = true;
@@ -751,6 +771,7 @@
     example = false;
     intakeQuestions = [];
     periodEdited = false;
+    intakeStarted = false;
   }
 
   function setExampleCosts(values) {
@@ -764,7 +785,7 @@
       return false;
     }
     if (!example) {
-      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty, serviceDraft };
+      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty, serviceDraft, offerDiscussion };
     }
     reset();
     example = true;
@@ -780,7 +801,8 @@
     if (saved) {
       restoreDraft(saved);
       serviceDraft = saved.serviceDraft;
-      if (serviceDraft && step === 3) renderReport();
+      offerDiscussion = saved.offerDiscussion;
+      if ((serviceDraft || offerDiscussion) && step === 3) renderReport();
       dirty = saved.dirty;
     } else {
       reset();
@@ -920,8 +942,11 @@
     if (file?.format !== draftFormat || file.version !== 1 || typeof file.example !== "boolean" ||
         !Number.isInteger(file.step) || file.step < 0 || file.step >= steps.length) return false;
     if (file.periodEdited !== undefined && typeof file.periodEdited !== "boolean") return false;
+    if (file.intakeStarted !== undefined && typeof file.intakeStarted !== "boolean") return false;
     if (file.questions !== undefined && (!Array.isArray(file.questions) || file.questions.length > 20 ||
         file.questions.some((question) => !text(question, 300)))) return false;
+    if (file.offerNotes !== undefined && (!Array.isArray(file.offerNotes) || file.offerNotes.length > maxOfferNotes ||
+        file.offerNotes.some((note) => !note || !text(note.question, 1600) || !text(note.reply, 5000)))) return false;
     const data = file.data;
     const count = data?.variants?.length;
     if (!Array.isArray(data?.variants) || count < 2 || count > 4 || data.variants.some((variant) => !variant ||
@@ -956,7 +981,10 @@
       variant.name = variantFields[index].title.value.trim();
     });
     data.items = Array.from(rows, ([asset, row]) => readAsset(asset, row, count));
-    return { format: draftFormat, version: 1, step, example, data, periodEdited, questions: [...intakeQuestions] };
+    const offerNotes = offerDiscussion?.key === offerKey(readProposal())
+      ? offerDiscussion.turns.filter(({ included }) => included).map(({ question, reply }) => ({ question, reply }))
+      : [];
+    return { format: draftFormat, version: 1, step, example, data, periodEdited, intakeStarted, questions: [...intakeQuestions], offerNotes };
   }
 
   function downloadFile(name, blob) {
@@ -1028,7 +1056,7 @@
       return;
     }
     if (saved.example && !example) {
-      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty, serviceDraft };
+      ownDraft = { ...captureDraft(optionNames.length), activeCount: activeVariants(), dirty, serviceDraft, offerDiscussion };
     } else if (dirty || (!saved.example && ownDraft?.dirty)) {
       if (!window.confirm("Заменить текущий черновик содержимым файла?")) return;
     }
@@ -1043,6 +1071,7 @@
     example = saved.example;
     intakeQuestions = saved.questions ?? [];
     periodEdited = saved.periodEdited ?? (data.economy.months !== null);
+    intakeStarted = saved.intakeStarted ?? false;
     const entries = {
       customer: data.customer, scopeNote: data.scopeNote, variantCount: count,
       monitoring: data.monitoring, monitoringDetails: data.monitoringDetails,
@@ -1075,6 +1104,12 @@
       entry.statuses.forEach((value, index) => { statuses.selects[index].value = value; });
     }
     setExampleCosts(data.economy.options);
+    if (saved.offerNotes?.length) {
+      offerDiscussion = {
+        key: offerKey(readProposal()), draft: "",
+        turns: saved.offerNotes.map((note) => ({ ...note, included: true })),
+      };
+    }
     showStep(saved.step, { validate: false });
   }
 
@@ -1274,7 +1309,12 @@
     intakePreview.append(section);
   }
 
+  function canPopulateFromChat() {
+    return !intakeStarted && !readItems().length;
+  }
+
   function reviewIntake(data) {
+    if (!canPopulateFromChat()) return;
     reviewedIntake = data;
     const { additions, kept, obsolete } = planIntake(data);
     cleanupCheckbox = null;
@@ -1463,6 +1503,7 @@
   });
 
   globalThis.ServicePilotProposalReview = {
+    canPopulateFromChat,
     open: (data, { source } = {}) => source === "file" ? openSpecificationReview(data) : reviewIntake(data),
   };
   intakeDialog.querySelector("#proposal-intake-close").addEventListener("click", () => intakeDialog.close());
@@ -1470,7 +1511,7 @@
     if (!intakeDialog.open) reviewedIntake = null;
   });
   intakeApply.addEventListener("click", () => {
-    if (!reviewedIntake) return;
+    if (!reviewedIntake || !canPopulateFromChat()) return;
     const { writes, nextCount, firstStep, obsolete } = planIntake(reviewedIntake);
     form.elements.variantCount.value = nextCount;
     if (reviewedIntake.variants.length) comparisonFields.open = true;
@@ -1586,7 +1627,6 @@
     ["Что уточнить по системам?", "Помоги уточнить инфраструктуру и её критичность. Задай до трёх вопросов о зависимых процессах, резерве, гарантиях или запчастях."],
     ["Какие условия уточнить по SLA?", "Помоги уточнить SLA. Укажи до трёх условий, которые нужно проверить у исполнителя. Разделяй реакцию, прибытие инженера, восстановление и допустимую потерю данных."],
     ["Что проверить в расчёте?", "Помоги проверить исходные данные для сравнения затрат. Укажи до трёх допущений, которые стоит проверить в первую очередь. Не выдумывай отсутствующие цифры."],
-    ["Обсудить с AI", "Помоги проверить проект сервисного предложения. Назови до трёх вопросов, которые могут изменить выбор. Объясни, какое решение зависит от каждого ответа. Не добавляй цены или обещания по SLA."],
   ];
 
   function discuss(topic, status) {
@@ -1612,7 +1652,6 @@
       systems,
       [`Обсуждаемый вариант: ${variant.name}. ${variant.organization}`, ...terms, ...systems],
       economics,
-      [`Обсуждаемый вариант: ${variant.name}. ${variant.organization}`, proposal.decision.title, ...terms, ...economics, ...systems],
     ];
     const message = [
       discussionTopics[topic][1],
@@ -1625,7 +1664,7 @@
     status.hidden = !status.textContent;
   }
 
-  discussionTopics.slice(0, 3).forEach(([label], index) => {
+  discussionTopics.forEach(([label], index) => {
     const row = element("div", "", "proposal-topic");
     const button = element("button", `Спросить AI · ${label}`, "equipment-button");
     button.type = "button";
@@ -1639,8 +1678,120 @@
     panels[index].querySelector(".proposal-panel-header").after(row);
   });
 
-  form.querySelector("#proposal-discuss").addEventListener("click", () =>
-    discuss(3, form.querySelector("#proposal-discuss-status")));
+  const offerDialog = document.querySelector("#offer-discussion");
+  const offerForm = offerDialog.querySelector("#offer-discussion-form");
+  const offerQuestion = offerForm.querySelector("#offer-discussion-question");
+  const offerSend = offerForm.querySelector("[type=submit]");
+  const offerStatus = offerForm.querySelector("#offer-discussion-status");
+  const offerMessages = offerDialog.querySelector("#offer-discussion-messages");
+
+  function offerKey(data) {
+    return JSON.stringify([example, data, intakeQuestions]);
+  }
+
+  function offerContext(data, model) {
+    const draft = serviceDraft?.key === JSON.stringify(data) ? serviceDraft.result : undefined;
+    return JSON.stringify({
+      ...serviceSnapshot(data, model), proposal: draft, next: model.decision.next,
+      economics: data.economy, estimates: model.costs.estimates, comparable: model.comparable,
+      breakEvenHours: model.costs.breakEvenHours, sources: data.sources, questions: intakeQuestions,
+    });
+  }
+
+  function renderOfferDiscussion(discussion) {
+    offerMessages.replaceChildren();
+    for (const turn of discussion.turns) {
+      const card = element("article", "", "offer-discussion-answer proposal-block");
+      const button = element("button", "", "equipment-button");
+      button.type = "button";
+      const update = () => {
+        button.textContent = turn.included ? "Убрать примечание" : "Добавить как примечание";
+        button.setAttribute("aria-pressed", String(turn.included));
+      };
+      update();
+      button.addEventListener("click", () => {
+        if (!turn.included && discussion.turns.filter(({ included }) => included).length >= maxOfferNotes) {
+          offerStatus.textContent = `Можно сохранить до ${maxOfferNotes} примечаний.`;
+          return;
+        }
+        turn.included = !turn.included;
+        update();
+        dirty = true;
+        renderReport();
+        offerStatus.textContent = turn.included ? "Примечание добавлено в предложение, TXT и PDF." : "Примечание убрано.";
+      });
+      card.append(element("strong", turn.question), element("p", turn.reply), button);
+      offerMessages.append(card);
+    }
+    offerMessages.scrollTop = offerMessages.scrollHeight;
+  }
+
+  form.querySelector("#proposal-discuss").addEventListener("click", () => {
+    const data = readProposal();
+    if (!data.items.length) return;
+    const key = offerKey(data);
+    if (offerDiscussion?.key !== key) offerDiscussion = { key, turns: [], draft: "" };
+    const model = buildProposal(data);
+    offerDialog.querySelector("#offer-discussion-context").textContent =
+      `${example ? "Учебный пример. " : ""}${data.customer || "Текущее предложение"} · ${data.items.length} поз. · ${model.decision.title}`;
+    offerStatus.textContent = "";
+    offerQuestion.value = offerDiscussion.draft;
+    offerDialog.showModal();
+    renderOfferDiscussion(offerDiscussion);
+    offerQuestion.focus();
+  });
+  for (const button of form.querySelectorAll("[data-offer-step]")) {
+    button.addEventListener("click", () => showStep(Number(button.dataset.offerStep)));
+  }
+  offerQuestion.addEventListener("input", () => {
+    if (offerDiscussion) offerDiscussion.draft = offerQuestion.value;
+  });
+  offerDialog.addEventListener("close", () => {
+    if (!offerDialog.open) offerReviewController?.abort();
+  });
+  offerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const question = offerQuestion.value.trim();
+    const discussion = offerDiscussion;
+    if (!discussion || !question || offerReviewController) return;
+    const data = readProposal();
+    if (discussion.key !== offerKey(data)) return;
+    const context = offerContext(data, buildProposal(data));
+    if (context.length > 28_000) {
+      offerStatus.textContent = "Предложение слишком объёмное для одного обсуждения. Для консультации выделите нужный контур в отдельный расчёт.";
+      return;
+    }
+    const messages = discussion.turns.slice(-3).flatMap(({ question, reply }) => [
+      { role: "user", content: question }, { role: "assistant", content: reply.slice(0, 3300) },
+    ]);
+    messages.push({ role: "user", content: question });
+    // The full proposal stays separate; keep only the latest complete exchanges under the chat budget.
+    const encoder = new TextEncoder();
+    while (messages.length > 1 && (messages.reduce((total, { content }) => total + content.length, 0) > 15_800 ||
+        encoder.encode(JSON.stringify({ context, messages })).length > 98_000)) messages.splice(0, 2);
+    const controller = new AbortController();
+    offerReviewController = controller;
+    offerQuestion.disabled = offerSend.disabled = true;
+    offerStatus.textContent = "AI читает текущее предложение…";
+    try {
+      const { reply } = await globalThis.ServicePilotWorkspace.request("offer-review", { context, messages }, {
+        signal: controller.signal, onRetry: () => { offerStatus.textContent = "AI повторяет запрос…"; },
+      });
+      if (controller.signal.aborted || discussion !== offerDiscussion || discussion.key !== offerKey(readProposal())) return;
+      discussion.turns.push({ question, reply: reply.slice(0, 5000), included: false });
+      offerQuestion.value = discussion.draft = "";
+      offerStatus.textContent = "Ответ готов. Вы можете добавить его как примечание или задать следующий вопрос.";
+      renderOfferDiscussion(discussion);
+    } catch (error) {
+      if (!controller.signal.aborted) offerStatus.textContent = error.message;
+    } finally {
+      if (offerReviewController === controller) {
+        offerReviewController = undefined;
+        offerQuestion.disabled = offerSend.disabled = false;
+        if (offerDialog.open) offerQuestion.focus({ preventScroll: true });
+      }
+    }
+  });
 
   form.querySelector("#proposal-print").addEventListener("click", () => {
     document.body.classList.add("proposal-printing");

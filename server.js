@@ -6,7 +6,7 @@ const { buildSystemPrompt, getConsultationSummary } = require("./consultation");
 const PROPOSAL_INTAKE_PROMPT = require("./proposal-intake-prompt");
 const { parseProposalIntake } = require("./public/proposal-intake");
 const {
-  MAX_FILE_BODY, SPECIFICATION_PROMPT, SERVICE_PROMPT, specificationInput, specificationResult, serviceResult,
+  MAX_FILE_BODY, SPECIFICATION_PROMPT, SERVICE_PROMPT, REVIEW_PROMPT, specificationInput, specificationResult, serviceResult,
 } = require("./proposal-workflow");
 
 const HOST = "127.0.0.1";
@@ -16,6 +16,7 @@ const DEFAULT_ATTEMPT_TIMEOUT_MS = 30_000;
 const MAX_API_ATTEMPTS = 5;
 const MAX_OUTPUT_TOKENS = 1_200;
 const MAX_TOTAL_MESSAGE_LENGTH = 16_000;
+const MAX_REVIEW_CONTEXT_LENGTH = 28_000;
 const MAX_BODY_SIZE = 100_000;
 const MAX_MESSAGES = 24;
 const MAX_MESSAGE_LENGTH = 4_000;
@@ -390,18 +391,25 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
       const intake = mode === "proposal-fields";
       const specification = mode === "specification";
       const proposal = mode === "service-proposal";
-      if ((mode !== undefined && !intake && !specification && !proposal) || fileRoute !== specification) throw new HttpError(400);
+      const review = mode === "offer-review";
+      if ((mode !== undefined && !intake && !specification && !proposal && !review) || fileRoute !== specification) throw new HttpError(400);
       const messages = specification ? specificationInput(body.file) : sanitizeMessages(body?.messages);
       if (!messages || ((intake || proposal) && !messages.some(({ role }) => role === "user"))) throw new HttpError(400);
+      if (review && (typeof body.context !== "string" || !body.context.trim() ||
+          body.context.length > MAX_REVIEW_CONTEXT_LENGTH || messages.at(-1).role !== "user")) throw new HttpError(400);
       controller.signal.throwIfAborted();
       startEventStream(response);
-      operation = specification ? "specification" : proposal ? "service-proposal" : undefined;
+      operation = specification || proposal || review ? mode : undefined;
       const input = proposal ? [
         { role: "developer", content: "Сформируй ответ как один JSON-объект по заданной схеме." },
         ...messages,
+      ] : review ? [
+        { role: "user", content: `Справочные данные текущего предложения:\n${body.context.trim()}` },
+        ...messages,
       ] : messages;
       const reply = await requestOpenAI(input, fetchImplementation, controller.signal, {
-        instructions: specification ? SPECIFICATION_PROMPT : proposal ? SERVICE_PROMPT : intake ? PROPOSAL_INTAKE_PROMPT : SYSTEM_PROMPT,
+        instructions: specification ? SPECIFICATION_PROMPT : proposal ? SERVICE_PROMPT
+          : review ? REVIEW_PROMPT : intake ? PROPOSAL_INTAKE_PROMPT : SYSTEM_PROMPT,
         outputLimit: specification ? 6000 : intake ? 2400 : MAX_OUTPUT_TOKENS,
         jsonOutput: specification || proposal,
         onRetry: () => {
@@ -414,6 +422,8 @@ function createChatHandler({ fetchImplementation = (...args) => fetch(...args), 
           sendEvent(response, { type: "proposal-fields", data: specificationResult(reply) });
         } else if (proposal) {
           sendEvent(response, { type: "service-proposal", data: serviceResult(reply, body.preferred) });
+        } else if (review) {
+          sendEvent(response, { type: "offer-review", data: { reply } });
         } else if (intake) {
           sendEvent(response, { type: "proposal-fields", data: parseProposalIntake(reply, messages) });
         } else {
