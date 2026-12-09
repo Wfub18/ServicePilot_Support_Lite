@@ -80,7 +80,6 @@
 .proposal-panel-header { margin-bottom: 19px; }
 .proposal-panel-header h2 { margin: 4px 0 5px; font-size: clamp(1.38rem, 3vw, 2.15rem); letter-spacing: -.037em; }
 .proposal-panel-header p { margin: 0; color: #4e5e68; line-height: 1.47; }
-.proposal-panel-header .proposal-step-number { color: #12604f; font-weight: 750; font-size: .81rem; }
 .proposal-stack { display: grid; gap: 11px; }
 .proposal-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .proposal-field { display: grid; min-width: 0; align-content: start; gap: 5px; font-size: .89rem; font-weight: 670; }
@@ -213,20 +212,22 @@
 }
 
 .proposal-document-bar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
   margin-bottom: 8px;
   padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   background: var(--surface);
 }
-.proposal-document-bar small { display: block; margin-top: 2px; }
+.proposal-document-bar summary {
+  width: fit-content;
+  min-height: 36px;
+  padding: 6px 0;
+  color: #155b4b;
+  font-weight: 680;
+  cursor: pointer;
+}
 .proposal-file-actions, .chat-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-#proposal-file-status { flex: 1 1 100%; margin: 0; }
+#proposal-file-status { margin: 0 2px 8px; }
 #proposal-file-status[data-invalid="true"] { color: #9c292d; }
 .proposal-toolbar {
   position: sticky;
@@ -258,20 +259,9 @@
 .proposal-disclosure { margin: 0 0 10px; font-size: .84rem; color: #425560; }
 .proposal-disclosure summary { cursor: pointer; color: #155b4b; font-weight: 650; }
 .proposal-disclosure p { margin: 5px 0 0; }
-.proposal-topic {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 5px;
-  margin-bottom: 15px;
-}
-.proposal-topic small { flex: 1 1 220px; }
-.proposal-topic p { flex: 1 1 100%; margin: 0; }
 .chat-navigation { margin-top: 8px; }
 @media (max-width: 590px) {
   .proposal :is(input, select, textarea, h2, button) { scroll-margin-block-start: 190px; }
-  .proposal-toolbar .proposal-next-hint { display: none; }
   #proposal-sources { grid-template-columns: minmax(0, 1fr); }
 }
 @media print {
@@ -522,7 +512,6 @@
 .proposal-asset-details[open] > summary { margin-bottom: 8px; }
 .proposal-asset-details > [data-remove-asset] { margin-top: 11px; }
 
-#proposal-followup h3 { margin: 0; }
 #offer-discussion-messages {
   max-height: min(45dvh, 360px);
   overflow: auto;
@@ -534,9 +523,36 @@
 #offer-discussion-form textarea { resize: vertical; }
 .offer-discussion-answer { background: #eaf5f2; }
 .offer-discussion-answer .equipment-button { justify-self: start; }
-@media print {
-  .proposal-printing #proposal-followup { display: none; }
-}
 .offer-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 #chat-to-proposal[hidden] { display: none; }
+
+#proposal[data-workspace-view] { margin-inline: 0; }
+.proposal-progress { margin: 0 2px 5px; font-size: .87rem; font-weight: 720; color: #155b4b; }
+.proposal-actions {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 8px 11px;
+  border: 1px solid #c5dcd5;
+  border-radius: 12px;
+  background: #f2faf7;
+}
+.proposal-actions .proposal-controls { padding: 0; }
+.proposal-actions :is(.proposal-next-hint, .proposal-help, .proposal-disclosure) { margin: 0; }
+.proposal-next-hint { font-size: .88rem; color: #244952; }
+#proposal-advice-hint { font-size: .79rem; }
+#proposal-more-actions > summary { width: fit-content; min-height: 32px; padding-block: 5px; }
+#proposal-more-actions > div { margin-block: 4px; }
+#proposal-more-actions .proposal-export { padding-top: 6px; border-top: 1px solid #c5dcd5; }
+.proposal-actions :is(.proposal-primary, .equipment-button):disabled {
+  opacity: .58;
+  cursor: default;
+}
+@media (max-width: 590px) {
+  .proposal-actions { padding: 7px; }
+  .proposal-actions .proposal-controls { gap: 5px; }
+  .proposal-actions .proposal-controls > button { padding-inline: 8px; }
+  .proposal-nav button { min-height: 42px; }
+  .proposal :is(input, select, textarea, h2, button) { scroll-margin-block-start: 300px; }
+}

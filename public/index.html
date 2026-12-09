@@ -93,27 +93,23 @@
         <section id="proposal" data-workspace-view class="proposal workspace-section" hidden aria-label="Конструктор сервисного предложения">
           <header class="workspace-section-head proposal-page-heading">
             <h1>Конструктор предложения</h1>
-            <p>Проверьте инфраструктуру и требования. Затем сравните затраты и подготовьте индивидуальное предложение.</p>
-            <div class="workspace-inline-actions">
-              <button class="equipment-button" type="button" data-import-specification>Загрузить спецификацию</button>
-              <a class="equipment-button" href="#consultation">Дополнить в AI-чате</a>
-            </div>
+            <p>Проверьте оборудование и требования, при наличии цифр сравните затраты, затем подготовьте предложение.</p>
           </header>
           <form id="proposal-form">
-            <div class="proposal-document-bar">
-              <div>
-                <strong>Черновик предложения</strong>
-                <small>Чтобы продолжить после обновления страницы, сохраните файл.</small>
-              </div>
-              <div class="proposal-file-actions">
-                <button class="equipment-button" type="button" id="proposal-save-draft" title="Скачать заполненную форму в файл ServicePilot-draft.json и продолжить работу позже">Скачать черновик</button>
-                <button class="equipment-button" type="button" id="proposal-open-draft" title="Выбрать ранее скачанный файл ServicePilot-draft.json и восстановить форму">Открыть черновик</button>
-                <button class="equipment-button" type="button" id="proposal-reset" title="Начать с пустой формы и новой переписки после подтверждения">Новый диалог и расчёт</button>
+            <details class="proposal-document-bar" id="proposal-draft-tools">
+              <summary title="Показать импорт спецификации и действия с черновиком">Спецификация и черновик</summary>
+              <p id="proposal-draft-hint" class="proposal-help">Импорт добавляет позиции после вашей проверки. JSON сохраняет поля, текущий шаг и добавленные примечания. Готовый текст сохраняется отдельно в PDF или TXT.</p>
+              <div class="proposal-file-actions" role="group" aria-label="Действия с черновиком" aria-describedby="proposal-draft-hint">
+                <button class="equipment-button" type="button" data-import-specification title="Загрузить файл оборудования и проверить строки перед переносом">Импорт спецификации</button>
+                <button class="equipment-button" type="button" id="proposal-save-draft" title="Скачать поля конструктора в файл JSON и продолжить работу позже">Скачать черновик</button>
+                <button class="equipment-button" type="button" id="proposal-open-draft" title="Восстановить поля и шаг из ранее скачанного JSON ServicePilot">Открыть черновик</button>
+                <button class="equipment-button" type="button" id="proposal-reset" title="Очистить текущий расчёт и чат после подтверждения">Новый диалог и расчёт</button>
                 <input type="file" id="proposal-draft-file" accept=".json,application/json" hidden />
               </div>
-              <p id="proposal-file-status" class="proposal-help" role="status" hidden></p>
-            </div>
+            </details>
+            <p id="proposal-file-status" class="proposal-help" role="status" hidden></p>
             <div class="proposal-toolbar">
+              <p class="proposal-progress" id="proposal-progress">Шаг 1 из 4 · Инфраструктура</p>
               <nav class="proposal-nav" aria-label="Этапы подготовки предложения">
                 <ol>
                   <li><button type="button" data-step="0" title="Указать системы, площадки и бизнес-процессы" aria-current="step"><b>1</b><span>Инфраструктура</span><small>Системы и процессы</small></button></li>
@@ -126,10 +122,34 @@
                 <span>Учебный пример</span>
                 <button class="equipment-button" id="proposal-exit-example" title="Вернуться к своему черновику с прежними данными" type="button">Выйти из примера</button>
               </div>
-              <div class="proposal-controls">
-                <button class="equipment-button" id="proposal-back" title="Вернуться на предыдущий шаг с сохранением введённых данных" type="button" hidden>Назад</button>
-                <button class="proposal-primary" id="proposal-next" title="Перейти к следующему действию, указанному на кнопке" type="button" aria-describedby="proposal-next-hint">К условиям поддержки</button>
-                <small id="proposal-next-hint" class="proposal-next-hint">Дальше вы отметите, что должен покрывать каждый вариант.</small>
+              <div class="proposal-actions">
+                <div class="proposal-controls">
+                  <button class="proposal-primary" id="proposal-next" title="Сохранить введённые данные и перейти к следующему шагу" type="button" aria-describedby="proposal-next-hint">К условиям поддержки</button>
+                  <button class="proposal-primary" type="button" id="service-proposal-review" title="Показать данные для проверки перед отправкой в AI" aria-describedby="proposal-next-hint" hidden>Подготовить предложение с AI</button>
+                  <button class="proposal-primary" type="button" id="proposal-print" title="Открыть печать и выбрать сохранение в PDF" aria-describedby="proposal-next-hint" hidden>Сохранить в PDF</button>
+                  <button class="equipment-button" id="proposal-back" title="Вернуться на предыдущий шаг с сохранением введённых данных" type="button" hidden>Назад</button>
+                  <button class="equipment-button" id="proposal-step-advice" title="Открыть общий чат с черновиком вопроса по текущему шагу" type="button" aria-describedby="proposal-advice-hint">Совет AI по шагу</button>
+                  <button class="equipment-button" type="button" id="proposal-discuss" title="Обсудить готовое предложение в отдельном диалоге" aria-describedby="proposal-next-hint" hidden>Обсудить с AI</button>
+                </div>
+                <p id="proposal-next-hint" class="proposal-next-hint" aria-live="polite"></p>
+                <p id="proposal-advice-hint" class="proposal-help">Совет AI откроет черновик вопроса в общем чате. Вы сами решаете, отправлять ли его.</p>
+                <p id="proposal-advice-status" class="proposal-help" role="status" hidden></p>
+                <p class="proposal-help" id="service-proposal-status" role="status" hidden></p>
+                <details id="proposal-more-actions" class="proposal-disclosure" hidden>
+                  <summary title="Показать правки исходных данных и дополнительные форматы">Правки и экспорт</summary>
+                  <div class="proposal-file-actions">
+                    <button class="equipment-button" type="button" data-offer-step="0" title="Вернуться к списку оборудования">Изменить спецификацию</button>
+                    <button class="equipment-button" type="button" data-offer-step="1" title="Вернуться к требованиям и покрытию">Изменить SLA</button>
+                    <button class="equipment-button" type="button" data-offer-step="2" title="Вернуться к ценам и оценкам простоя">Уточнить расчёт</button>
+                    <button class="equipment-button" type="button" id="proposal-regenerate" title="Перепроверить текущие данные и заново подготовить технический раздел" hidden>Обновить предложение с AI</button>
+                  </div>
+                  <div id="proposal-export" class="proposal-export" hidden>
+                    <button class="equipment-button" type="button" id="proposal-print-preview" title="Открыть печать предварительного вывода">Предварительный PDF</button>
+                    <button class="equipment-button" type="button" id="proposal-save-document" title="Сохранить отображаемый текст в файл TXT">Сохранить TXT</button>
+                    <div id="proposal-copy"></div>
+                    <p id="proposal-document-status" class="proposal-help" role="status" hidden></p>
+                  </div>
+                </details>
               </div>
             </div>
             <div class="proposal-grid">
@@ -140,7 +160,6 @@
                 </details>
                 <section data-panel="0" aria-labelledby="proposal-infra-heading">
                   <header class="proposal-panel-header">
-                    <p class="proposal-step-number">Шаг 1 из 4</p>
                     <h2 tabindex="-1" id="proposal-infra-heading">Опишите инфраструктуру</h2>
                     <p>Проверьте позиции после импорта или заполните их вручную. Дополните площадку, зависимый процесс и последствия отказа.</p>
                   </header>
@@ -156,8 +175,7 @@
 
                 <section data-panel="1" aria-labelledby="proposal-terms-heading" hidden>
                   <header class="proposal-panel-header">
-                    <p class="proposal-step-number">Шаг 2 из 4</p>
-                    <h2 tabindex="-1" id="proposal-terms-heading">Сверьте условия поддержки</h2>
+                    <h2 tabindex="-1" id="proposal-terms-heading">Задайте требования к поддержке</h2>
                     <p>Укажите нужный график, сроки и мониторинг. Если уже есть договор или альтернативная схема, добавьте их для сравнения.</p>
                   </header>
                   <div class="proposal-fields workspace-requirements">
@@ -171,14 +189,14 @@
                       <input name="monitoringDetails" maxlength="400" placeholder="Например, СХД и сеть круглосуточно" />
                     </label>
                   </div>
-                  <h3>Обязательные требования к критичному контуру</h3>
+                  <h3>Что нужно заказчику</h3>
                   <p class="proposal-help">Заполните сроки и график. Если условие действительно не нужно, отметьте это явно. Для смешанного графика опишите режимы работы в примечании.</p>
                   <div id="proposal-requirements" class="proposal-stack"></div>
                   <label class="proposal-field">Примечание к покрытию <small>Например, для рабочих мест нужны будни, а для отгрузки 24/7. Укажите известные исключения и зависимость от запчастей.</small>
                     <textarea name="scopeNote" maxlength="1200" rows="3"></textarea>
                   </label>
                   <details class="proposal-disclosure workspace-comparison">
-                    <summary>Добавить варианты и сверить покрытие</summary>
+                    <summary title="Добавить договоры или схемы поддержки, если они уже известны">Есть варианты поддержки? Сравнить покрытие</summary>
                     <p>Откройте для сравнения внутренних затрат, гибрида, контракта, аутсорсинга или текущей схемы без нужного SLA.</p>
                   <label class="proposal-field">Сколько вариантов сравнить
                     <select name="variantCount">
@@ -198,7 +216,6 @@
 
                 <section data-panel="2" aria-labelledby="proposal-cost-heading" hidden>
                   <header class="proposal-panel-header">
-                    <p class="proposal-step-number">Шаг 3 из 4</p>
                     <h2 tabindex="-1" id="proposal-cost-heading">Оцените затраты и стоимость простоя</h2>
                     <p>Сравнивайте варианты для одних и тех же систем и одного периода. Указывайте расходы в рублях на одинаковой основе по НДС. Чтобы оценить цену отсутствия нужного SLA, задайте один из вариантов как «Без требуемого SLA».</p>
                   </header>
@@ -228,35 +245,10 @@
 
                 <section data-panel="3" aria-labelledby="proposal-output-heading" hidden>
                   <header class="proposal-panel-header">
-                    <p class="proposal-step-number">Шаг 4 из 4</p>
-                    <h2 tabindex="-1" id="proposal-output-heading">Проверьте предложение</h2>
-                    <p>Сначала вывод для заказчика, затем условия и цифры, на которых он основан. Проект работ и SLA можно получить до уточнения цены.</p>
+                    <h2 tabindex="-1" id="proposal-output-heading">Предварительный вывод</h2>
+                    <p id="proposal-output-description"></p>
                   </header>
-                  <div class="workspace-confirm" id="service-proposal-actions" hidden>
-                    <div><strong>Подготовьте индивидуальное предложение</strong>
-                      <p>Подтвердите текущие данные конструктора. AI подготовит по ним объём работ и пояснение по SLA. Для изменений вернитесь к нужному шагу.</p>
-                    </div>
-                    <button class="proposal-primary" type="button" id="service-proposal-review">Проверить и отправить AI</button>
-                    <p class="proposal-help" id="service-proposal-status" role="status" hidden></p>
-                  </div>
-                  <section id="proposal-followup" class="workspace-confirm" aria-labelledby="proposal-followup-title" hidden>
-                    <h3 id="proposal-followup-title">Что дальше</h3>
-                    <p>Уточните смысл предложения с AI или вернитесь к полям, которые хотите изменить.</p>
-                    <div class="workspace-inline-actions">
-                      <button class="proposal-primary" type="button" id="proposal-discuss">Обсудить это предложение с AI</button>
-                      <button class="equipment-button" type="button" data-offer-step="0">Изменить спецификацию</button>
-                      <button class="equipment-button" type="button" data-offer-step="1">Изменить SLA</button>
-                      <button class="equipment-button" type="button" data-offer-step="2">Уточнить расчёт</button>
-                    </div>
-                  </section>
                   <div id="proposal-summary" class="proposal-report"></div>
-                  <div id="proposal-export" class="proposal-export" hidden>
-                    <button class="proposal-primary" type="button" id="proposal-print" title="Открыть окно печати, выбрать сохранение в PDF и указать папку" aria-describedby="proposal-print-hint">Сохранить в PDF</button>
-                    <button class="equipment-button" type="button" id="proposal-save-document" title="Сохранить итоговое предложение как текстовый файл и выбрать папку, если браузер это позволяет">Сохранить текст на диск</button>
-                    <div id="proposal-copy"></div>
-                    <p id="proposal-document-status" class="proposal-help" role="status" hidden></p>
-                    <p class="proposal-help" id="proposal-print-hint">В окне печати браузера выберите «Сохранить как PDF». Текст можно вставить в письмо или документ.</p>
-                  </div>
                   <div id="proposal-report" class="proposal-report"></div>
                 </section>
               </div>
@@ -271,9 +263,7 @@
                     <div><dt>Условия SLA</dt><dd>0</dd></div>
                   </dl>
                   <p id="proposal-tip" class="proposal-sidebar-tip">Для первого прохода достаточно указать одну систему и процесс, который от неё зависит.</p>
-                  <small>Для продолжения работы скачайте черновик. Для передачи предложения сохраните документ на последнем шаге.</small>
                 </div>
-                <a class="catalog-link" href="#chat-heading" title="Открыть чат и уточнить условия или риски">Задать вопрос AI-консультанту</a>
               </aside>
             </div>
           </form>

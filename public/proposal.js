@@ -42,12 +42,7 @@
     "При неизвестной цене простоя можно сравнить прямые расходы. Порог окупаемости появится после оценки потерь за час.",
     "Используйте вывод и матрицу для выбора сценария или запроса точного предложения у исполнителя.",
   ];
-  const nextSteps = [
-    ["К условиям поддержки", "Дальше вы отметите, что должен покрывать каждый вариант."],
-    ["К расчёту затрат", "Дальше сравните расходы и возможные потери от простоя."],
-    ["Сформировать предложение", "Вы увидите вывод, матрицу покрытия и расчёт, которые можно сохранить."],
-    ["Уточнить расчёт", "Измените предположения и заново проверьте вывод."],
-  ];
+  const stageNames = ["Инфраструктура", "Условия поддержки", "Экономика", "Предложение"];
   let step = 0;
   let example = false;
   let dirty = false;
@@ -60,7 +55,6 @@
   let offerReviewController;
   const maxOfferNotes = 12;
   const monitoringLabels = { required: "Нужен", optional: "Желателен", none: "Не нужен" };
-  const serviceActions = form.querySelector("#service-proposal-actions");
   const serviceReview = form.querySelector("#service-proposal-review");
   const serviceStatus = form.querySelector("#service-proposal-status");
   const serviceDialog = document.querySelector("#service-proposal-dialog");
@@ -318,6 +312,56 @@
     return asset;
   }
 
+  function updateProposalActions(data, model) {
+    const final = step === 3;
+    const hasEquipment = data.items.some(({ family, model }) => family || model);
+    const ready = hasEquipment && serviceDraft?.key === JSON.stringify(data);
+    const totalsKnown = Boolean(model.costs.estimates?.every(({ total }) => total !== null));
+    const advice = form.querySelector("#proposal-step-advice");
+    const more = form.querySelector("#proposal-more-actions");
+    form.querySelector("#proposal-progress").textContent = `Шаг ${step + 1} из 4 · ${stageNames[step]}`;
+    next.hidden = final && hasEquipment;
+    next.disabled = step === 0 && !hasEquipment;
+    back.hidden = step === 0;
+    advice.hidden = final;
+    form.querySelector("#proposal-advice-hint").hidden = final;
+    serviceReview.hidden = !final || !hasEquipment || ready;
+    form.querySelector("#proposal-print").hidden = !final || !ready;
+    form.querySelector("#proposal-discuss").hidden = !final || !ready;
+    form.querySelector("#proposal-regenerate").hidden = !final || !ready;
+    form.querySelector("#proposal-print-preview").hidden = ready;
+    more.hidden = !final || !hasEquipment;
+    if (more.hidden) more.open = false;
+
+    const hints = [
+      ["К условиям поддержки", hasEquipment
+        ? "На следующем шаге укажите нужный график, мониторинг, реакцию и восстановление."
+        : "Добавьте хотя бы одну систему или импортируйте спецификацию из раздела выше."],
+      ["К экономике", model.unspecified.length
+        ? `Проверьте поле «${model.unspecified[0]}». Если данных пока нет, можно продолжить с открытым условием.`
+        : "Требования отмечены. На следующем шаге можно сравнить расходы и потери от простоя."],
+      [totalsKnown ? "Посмотреть предварительный вывод" : "К предложению без полной оценки",
+        totalsKnown ? "Покажем сравнение по введённым цифрам. Затем можно подготовить текст предложения с AI."
+          : "Без полных затрат и прогноза простоя можно подготовить состав работ и SLA. Стоимость уточните позже."],
+      ["Добавить оборудование", !hasEquipment ? "Для предложения нужна хотя бы одна система."
+        : ready ? "Сохраните готовый документ или обсудите его с AI. Другие форматы и правки собраны ниже."
+          : serviceDraft ? "Исходные данные изменились. Проверьте текущий расчёт и подготовьте обновлённое предложение."
+            : "Доступен предварительный расчёт. Проверьте исходные данные и подтвердите отправку в AI."],
+    ];
+    const [label, hint] = hints[step];
+    next.textContent = label;
+    const hintNode = form.querySelector("#proposal-next-hint");
+    if (hintNode.textContent !== hint) hintNode.textContent = hint;
+    if (final) {
+      form.querySelector("#proposal-output-heading").textContent = ready ? "Предложение готово" : "Предварительный вывод";
+      form.querySelector("#proposal-output-description").textContent = ready
+        ? "Состав работ и пояснение по SLA подготовлены по текущим данным конструктора."
+        : "Ниже — расчёт, покрытие и открытые вопросы. Состав работ и пояснение по SLA можно подготовить даже без полной оценки стоимости.";
+    }
+    if (ready) steps[3].querySelector("small").textContent = "Предложение готово";
+    if (!final || (!ready && !serviceController)) serviceStatus.hidden = true;
+  }
+
   function updateOverview() {
     const names = variantFields.slice(0, activeVariants()).map(variantName);
     variantFields.forEach(({ group }, index) => {
@@ -377,6 +421,7 @@
     steps.forEach((button, index) => {
       button.querySelector("small").textContent = marks[index];
     });
+    updateProposalActions(draft, model);
   }
 
   function section(title, parent = report) {
@@ -595,11 +640,8 @@
     const data = readProposal();
     const model = buildProposal(data);
     const { assets, targets, coverage, costs, decision, variants, comparable, unspecified, excluded } = model;
-    serviceActions.hidden = !assets.length;
-    form.querySelector("#proposal-followup").hidden = !assets.length;
     const currentDraft = serviceDraft?.key === JSON.stringify(data) ? serviceDraft.result : null;
-    serviceReview.textContent = currentDraft ? "Перепроверить и обновить проект AI" : "Проверить и отправить AI";
-    if (!currentDraft && !serviceController) serviceStatus.hidden = true;
+    updateProposalActions(data, model);
     const names = variants.map(({ name }) => name);
     summary.replaceChildren();
     report.replaceChildren();
@@ -608,7 +650,8 @@
       summary.append(element("p", "Добавьте хотя бы одну систему на первом шаге. Затем в предложении появятся рекомендации по работам и список вопросов к исполнителю.", "proposal-verdict"));
       return;
     }
-    summary.append(element("h3", data.customer ? `Сервисное предложение · ${data.customer}` : "Сервисное предложение"));
+    const heading = currentDraft ? "Сервисное предложение" : "Предварительный вывод";
+    summary.append(element("h3", data.customer ? `${heading} · ${data.customer}` : heading));
     if (example) summary.append(element("p", "Учебный пример. Инфраструктура, цены, покрытие и простой условны.", "proposal-sample-mark"));
     const verdict = element("div", "", "proposal-verdict");
     verdict.dataset.tone = decision.tone;
@@ -720,28 +763,26 @@
     form.querySelector("#proposal-copy").replaceChildren(actions);
   }
 
+  function validateFields(scope) {
+    const invalid = scope.querySelector("input:invalid, select:invalid, textarea:invalid");
+    if (!invalid) return true;
+    const invalidStep = Number(invalid.closest("[data-panel]").dataset.panel);
+    showStep(invalidStep, { validate: false, focus: false });
+    for (let details = invalid.closest("details"); details; details = details.parentElement.closest("details")) details.open = true;
+    invalid.reportValidity();
+    return false;
+  }
+
   function showStep(index, { validate = true, focus = true } = {}) {
     if (focus) globalThis.ServicePilotWorkspace?.show("proposal");
-    if (validate) {
-      const invalid = form.querySelector("input:invalid, select:invalid, textarea:invalid");
-      if (invalid) {
-        const invalidStep = Number(invalid.closest("[data-panel]").dataset.panel);
-        showStep(invalidStep, { validate: false, focus: false });
-        const details = invalid.closest("details");
-        if (details) details.open = true;
-        invalid.reportValidity();
-        return;
-      }
-    }
+    if (validate && index > step && !validateFields(panels[step])) return;
     step = index;
     panels.forEach((panel, panelIndex) => { panel.hidden = index !== panelIndex; });
     steps.forEach((button, buttonIndex) => {
       if (index === buttonIndex) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
     });
-    back.hidden = index === 0;
-    next.textContent = nextSteps[index][0];
-    form.querySelector("#proposal-next-hint").textContent = nextSteps[index][1];
+    form.querySelector("#proposal-advice-status").hidden = true;
     updateOverview();
     if (index === 3) renderReport();
     if (focus) {
@@ -1164,7 +1205,7 @@
   document.querySelector("[data-load-example]").addEventListener("click", loadExample);
   document.querySelector("[data-load-mixed-example]").addEventListener("click", loadMixedExample);
   steps.forEach((button, index) => button.addEventListener("click", () => showStep(index)));
-  next.addEventListener("click", () => showStep(step === 3 ? 2 : step + 1));
+  next.addEventListener("click", () => showStep(step === 3 ? 0 : step + 1));
   back.addEventListener("click", () => showStep(step - 1, { validate: false }));
   const intakeDialog = document.querySelector("#proposal-intake-review");
   const intakePreview = intakeDialog.querySelector("#proposal-intake-preview");
@@ -1537,7 +1578,7 @@
 
   function prepareServiceReview() {
     const data = readProposal();
-    if (!data.items.length || serviceController) return;
+    if (!data.items.length || serviceController || !validateFields(form)) return;
     const model = buildProposal(data);
     const { economy } = data;
     serviceReviewContent.replaceChildren(
@@ -1594,7 +1635,7 @@
     const preferred = data.variants[model.decision.choice]?.type;
     const controller = new AbortController();
     serviceController = controller;
-    serviceReview.disabled = true;
+    serviceReview.disabled = form.querySelector("#proposal-regenerate").disabled = true;
     serviceStatus.textContent = "AI готовит индивидуальное предложение…";
     try {
       const result = await globalThis.ServicePilotWorkspace.request("service-proposal", { messages, preferred }, {
@@ -1605,14 +1646,17 @@
         return;
       }
       serviceDraft = { key, result };
-      if (step === 3 && !form.closest("[data-workspace-view]").hidden) renderReport();
-      serviceStatus.textContent = "Проект готов. Объём работ и пояснения добавлены к расчёту.";
+      if (step === 3 && !form.closest("[data-workspace-view]").hidden) {
+        renderReport();
+        if (document.activeElement === document.body) form.querySelector("#proposal-print").focus({ preventScroll: true });
+      }
+      serviceStatus.textContent = "Предложение готово. Состав работ и пояснение по SLA добавлены к расчёту.";
     } catch (error) {
       if (!controller.signal.aborted) serviceStatus.textContent = error.message;
     } finally {
       if (serviceController === controller) {
         serviceController = undefined;
-        serviceReview.disabled = false;
+        serviceReview.disabled = form.querySelector("#proposal-regenerate").disabled = false;
       }
     }
   }
@@ -1621,12 +1665,13 @@
     if (detail === "proposal" && step === 3) renderReport();
   });
   serviceReview.addEventListener("click", prepareServiceReview);
+  form.querySelector("#proposal-regenerate").addEventListener("click", prepareServiceReview);
   serviceDialog.querySelector("#service-proposal-send").addEventListener("click", sendServiceProposal);
 
   const discussionTopics = [
-    ["Что уточнить по системам?", "Помоги уточнить инфраструктуру и её критичность. Задай до трёх вопросов о зависимых процессах, резерве, гарантиях или запчастях."],
-    ["Какие условия уточнить по SLA?", "Помоги уточнить SLA. Укажи до трёх условий, которые нужно проверить у исполнителя. Разделяй реакцию, прибытие инженера, восстановление и допустимую потерю данных."],
-    ["Что проверить в расчёте?", "Помоги проверить исходные данные для сравнения затрат. Укажи до трёх допущений, которые стоит проверить в первую очередь. Не выдумывай отсутствующие цифры."],
+    "Помоги уточнить инфраструктуру и её критичность. Задай до трёх вопросов о зависимых процессах, резерве, гарантиях или запчастях.",
+    "Помоги уточнить SLA. Укажи до трёх условий, которые нужно проверить у исполнителя. Разделяй реакцию, прибытие инженера, восстановление и допустимую потерю данных.",
+    "Помоги проверить исходные данные для сравнения затрат. Укажи до трёх допущений, которые стоит проверить в первую очередь. Не выдумывай отсутствующие цифры.",
   ];
 
   function discuss(topic, status) {
@@ -1654,7 +1699,7 @@
       economics,
     ];
     const message = [
-      discussionTopics[topic][1],
+      discussionTopics[topic],
       example && "Учебный пример, все данные условные.",
       ...prompts[topic],
     ].filter(Boolean).join("\n");
@@ -1664,19 +1709,8 @@
     status.hidden = !status.textContent;
   }
 
-  discussionTopics.forEach(([label], index) => {
-    const row = element("div", "", "proposal-topic");
-    const button = element("button", `Спросить AI · ${label}`, "equipment-button");
-    button.type = "button";
-    button.title = "Подготовить вопрос по этому шагу. Текст откроется в чате для проверки.";
-    const hint = element("small", "Откроется черновик вопроса в чате. Проверьте его перед отправкой.");
-    const status = element("p", "", "proposal-help");
-    status.setAttribute("role", "status");
-    status.hidden = true;
-    button.addEventListener("click", () => discuss(index, status));
-    row.append(button, hint, status);
-    panels[index].querySelector(".proposal-panel-header").after(row);
-  });
+  form.querySelector("#proposal-step-advice").addEventListener("click", () =>
+    discuss(step, form.querySelector("#proposal-advice-status")));
 
   const offerDialog = document.querySelector("#offer-discussion");
   const offerForm = offerDialog.querySelector("#offer-discussion-form");
@@ -1793,14 +1827,16 @@
     }
   });
 
-  form.querySelector("#proposal-print").addEventListener("click", () => {
+  function printProposal() {
     document.body.classList.add("proposal-printing");
     try {
       window.print();
     } finally {
       document.body.classList.remove("proposal-printing");
     }
-  });
+  }
+  form.querySelector("#proposal-print").addEventListener("click", printProposal);
+  form.querySelector("#proposal-print-preview").addEventListener("click", printProposal);
 
   reset();
   showStep(0, { focus: false });
