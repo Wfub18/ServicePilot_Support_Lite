@@ -39,6 +39,7 @@ const STATIC_FILES = new Map([
   ["/workspace.js", ["workspace.js", "text/javascript; charset=utf-8"]],
   ["/proposal.css", ["proposal.css", "text/css; charset=utf-8"]],
   ["/proposal-model.js", ["proposal-model.js", "text/javascript; charset=utf-8"]],
+  ["/offer-docx.js", ["offer-docx.js", "text/javascript; charset=utf-8"]],
   ["/proposal.js", ["proposal.js", "text/javascript; charset=utf-8"]],
   ["/favicon.svg", ["favicon.svg", "image/svg+xml"]],
 ]);

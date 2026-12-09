@@ -19,7 +19,7 @@ for (const group of ["dependencies", "devDependencies", "optionalDependencies"])
 assert.ok(config.functions["api/chat.js"], "Vercel API function must be configured");
 
 const publicRoot = path.join(root, "public");
-const assets = ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "proposal-intake.js", "proposal-model.js", "proposal.css", "proposal.js", "styles.css", "workspace.js"];
+const assets = ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "offer-docx.js", "proposal-intake.js", "proposal-model.js", "proposal.css", "proposal.js", "styles.css", "workspace.js"];
 assert.deepEqual(fs.readdirSync(publicRoot).sort(), assets,
   "Review the public asset allowlist before publishing additional files");
 for (const asset of assets) {

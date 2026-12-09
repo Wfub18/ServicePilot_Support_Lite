@@ -47,7 +47,7 @@
               </ol>
             </div>
           </div>
-          <h2 class="workspace-section-heading">Как вам удобнее описать инфраструктуру?</h2>
+          <h2 class="workspace-section-heading">Опишите инфраструктуру удобным способом…</h2>
           <div class="workspace-entry-grid">
             <article class="workspace-entry">
               <span class="workspace-entry-icon" aria-hidden="true">↑</span>
@@ -92,22 +92,10 @@
 
         <section id="proposal" data-workspace-view class="proposal workspace-section" hidden aria-label="Конструктор сервисного предложения">
           <header class="workspace-section-head proposal-page-heading">
-            <h1>Конструктор предложения</h1>
+            <h1>Конструктор предложения — 4 шага</h1>
             <p>Проверьте оборудование и требования, при наличии цифр сравните затраты, затем подготовьте предложение.</p>
           </header>
           <form id="proposal-form">
-            <details class="proposal-document-bar" id="proposal-draft-tools">
-              <summary title="Показать импорт спецификации и действия с черновиком">Спецификация и черновик</summary>
-              <p id="proposal-draft-hint" class="proposal-help">Импорт добавляет позиции после вашей проверки. JSON сохраняет поля, текущий шаг и добавленные примечания. Готовый текст сохраняется отдельно в PDF или TXT.</p>
-              <div class="proposal-file-actions" role="group" aria-label="Действия с черновиком" aria-describedby="proposal-draft-hint">
-                <button class="equipment-button" type="button" data-import-specification title="Загрузить файл оборудования и проверить строки перед переносом">Импорт спецификации</button>
-                <button class="equipment-button" type="button" id="proposal-save-draft" title="Скачать поля конструктора в файл JSON и продолжить работу позже">Скачать черновик</button>
-                <button class="equipment-button" type="button" id="proposal-open-draft" title="Восстановить поля и шаг из ранее скачанного JSON ServicePilot">Открыть черновик</button>
-                <button class="equipment-button" type="button" id="proposal-reset" title="Очистить текущий расчёт и чат после подтверждения">Новый диалог и расчёт</button>
-                <input type="file" id="proposal-draft-file" accept=".json,application/json" hidden />
-              </div>
-            </details>
-            <p id="proposal-file-status" class="proposal-help" role="status" hidden></p>
             <div class="proposal-toolbar">
               <p class="proposal-progress" id="proposal-progress">Шаг 1 из 4 · Инфраструктура</p>
               <nav class="proposal-nav" aria-label="Этапы подготовки предложения">
@@ -122,38 +110,10 @@
                 <span>Учебный пример</span>
                 <button class="equipment-button" id="proposal-exit-example" title="Вернуться к своему черновику с прежними данными" type="button">Выйти из примера</button>
               </div>
-              <div class="proposal-actions">
-                <div class="proposal-controls">
-                  <button class="proposal-primary" id="proposal-next" title="Сохранить введённые данные и перейти к следующему шагу" type="button" aria-describedby="proposal-next-hint">К условиям поддержки</button>
-                  <button class="proposal-primary" type="button" id="service-proposal-review" title="Показать данные для проверки перед отправкой в AI" aria-describedby="proposal-next-hint" hidden>Подготовить предложение с AI</button>
-                  <button class="proposal-primary" type="button" id="proposal-print" title="Открыть печать и выбрать сохранение в PDF" aria-describedby="proposal-next-hint" hidden>Сохранить в PDF</button>
-                  <button class="equipment-button" id="proposal-back" title="Вернуться на предыдущий шаг с сохранением введённых данных" type="button" hidden>Назад</button>
-                  <button class="equipment-button" id="proposal-step-advice" title="Открыть общий чат с черновиком вопроса по текущему шагу" type="button" aria-describedby="proposal-advice-hint">Совет AI по шагу</button>
-                  <button class="equipment-button" type="button" id="proposal-discuss" title="Обсудить готовое предложение в отдельном диалоге" aria-describedby="proposal-next-hint" hidden>Обсудить с AI</button>
-                </div>
-                <p id="proposal-next-hint" class="proposal-next-hint" aria-live="polite"></p>
-                <p id="proposal-advice-hint" class="proposal-help">Совет AI откроет черновик вопроса в общем чате. Вы сами решаете, отправлять ли его.</p>
-                <p id="proposal-advice-status" class="proposal-help" role="status" hidden></p>
-                <p class="proposal-help" id="service-proposal-status" role="status" hidden></p>
-                <details id="proposal-more-actions" class="proposal-disclosure" hidden>
-                  <summary title="Показать правки исходных данных и дополнительные форматы">Правки и экспорт</summary>
-                  <div class="proposal-file-actions">
-                    <button class="equipment-button" type="button" data-offer-step="0" title="Вернуться к списку оборудования">Изменить спецификацию</button>
-                    <button class="equipment-button" type="button" data-offer-step="1" title="Вернуться к требованиям и покрытию">Изменить SLA</button>
-                    <button class="equipment-button" type="button" data-offer-step="2" title="Вернуться к ценам и оценкам простоя">Уточнить расчёт</button>
-                    <button class="equipment-button" type="button" id="proposal-regenerate" title="Перепроверить текущие данные и заново подготовить технический раздел" hidden>Обновить предложение с AI</button>
-                  </div>
-                  <div id="proposal-export" class="proposal-export" hidden>
-                    <button class="equipment-button" type="button" id="proposal-print-preview" title="Открыть печать предварительного вывода">Предварительный PDF</button>
-                    <button class="equipment-button" type="button" id="proposal-save-document" title="Сохранить отображаемый текст в файл TXT">Сохранить TXT</button>
-                    <div id="proposal-copy"></div>
-                    <p id="proposal-document-status" class="proposal-help" role="status" hidden></p>
-                  </div>
-                </details>
-              </div>
             </div>
             <div class="proposal-grid">
               <div class="proposal-workarea">
+                <p id="proposal-file-status" class="proposal-help" role="status" hidden></p>
                 <details id="proposal-intake-questions" class="proposal-disclosure proposal-intake-questions" hidden>
                   <summary title="Показать вопросы, которые остались после переноса">Что нужно уточнить после переноса</summary>
                   <ul></ul>
@@ -191,6 +151,15 @@
                   </div>
                   <h3>Что нужно заказчику</h3>
                   <p class="proposal-help">Заполните сроки и график. Если условие действительно не нужно, отметьте это явно. Для смешанного графика опишите режимы работы в примечании.</p>
+                  <details class="proposal-disclosure" id="proposal-coverage-guide">
+                    <summary title="Пояснить три статуса в списках оценки покрытия">Как выбрать статус покрытия?</summary>
+                    <p id="proposal-coverage-status-help">Для каждого варианта укажите, подтверждено ли выполнение конкретного требования. Пример для восстановления за 3 часа:</p>
+                    <ul>
+                      <li><strong>Требует подтверждения</strong> — соответствие пока не подтверждено. Срок неизвестен или указан без подтверждения.</li>
+                      <li><strong>Соответствует</strong> — договор или регламент подтверждает восстановление за 3 часа или быстрее.</li>
+                      <li><strong>Есть разрыв</strong> — известное условие не соответствует требованию. Например, договор допускает восстановление за 8 часов.</li>
+                    </ul>
+                  </details>
                   <div id="proposal-requirements" class="proposal-stack"></div>
                   <label class="proposal-field">Примечание к покрытию <small>Например, для рабочих мест нужны будни, а для отгрузки 24/7. Укажите известные исключения и зависимость от запчастей.</small>
                     <textarea name="scopeNote" maxlength="1200" rows="3"></textarea>
@@ -251,9 +220,61 @@
                   <div id="proposal-summary" class="proposal-report"></div>
                   <div id="proposal-report" class="proposal-report"></div>
                 </section>
+                <footer class="proposal-actions" aria-label="Действия в конце шага">
+                  <p id="proposal-next-hint" class="proposal-next-hint" aria-live="polite"></p>
+                  <div class="proposal-controls">
+                    <button class="proposal-primary" id="proposal-next" title="Перейти к следующему шагу с введёнными данными" type="button" aria-describedby="proposal-next-hint">Перейти к условиям поддержки</button>
+                    <button class="proposal-primary" type="button" id="service-proposal-review" title="Показать данные для проверки перед отправкой в AI" aria-describedby="proposal-next-hint" hidden>Подготовить предложение с AI</button>
+                    <button class="proposal-primary" type="button" id="proposal-word" title="Открыть реквизиты и предпросмотр перед выгрузкой DOCX" aria-describedby="proposal-next-hint" hidden>Предпросмотр и Word</button>
+                    <button class="equipment-button" id="proposal-back" title="Вернуться на предыдущий шаг с сохранением введённых данных" type="button" hidden>Назад</button>
+                    <button class="equipment-button" id="proposal-step-advice" title="Открыть общий чат с черновиком вопроса по текущему шагу" type="button" aria-describedby="proposal-advice-hint">Совет AI по шагу</button>
+                    <button class="equipment-button" type="button" id="proposal-discuss" title="Обсудить готовое предложение в отдельном диалоге" aria-describedby="proposal-next-hint" hidden>Обсудить с AI</button>
+                  </div>
+                  <p id="proposal-advice-hint" class="proposal-help">Совет AI откроет черновик вопроса в общем чате. Вы сами решаете, отправлять ли его.</p>
+                  <p id="proposal-advice-status" class="proposal-help" role="status" hidden></p>
+                  <p class="proposal-help" id="service-proposal-status" role="status" hidden></p>
+                  <details id="proposal-more-actions" class="proposal-disclosure" hidden>
+                    <summary title="Показать правки исходных данных и дополнительные форматы">Правки и экспорт</summary>
+                    <div class="proposal-file-actions">
+                      <button class="equipment-button" type="button" data-offer-step="0" title="Вернуться к списку оборудования">Изменить спецификацию</button>
+                      <button class="equipment-button" type="button" data-offer-step="1" title="Вернуться к требованиям и покрытию">Изменить SLA</button>
+                      <button class="equipment-button" type="button" data-offer-step="2" title="Вернуться к ценам и оценкам простоя">Уточнить расчёт</button>
+                      <button class="equipment-button" type="button" id="proposal-regenerate" title="Перепроверить текущие данные и заново подготовить технический раздел" hidden>Обновить предложение с AI</button>
+                    </div>
+                    <div id="proposal-export" class="proposal-export" hidden>
+                      <button class="equipment-button" type="button" id="proposal-print" title="Открыть печать и выбрать сохранение в PDF" hidden>Сохранить в PDF</button>
+                      <button class="equipment-button" type="button" id="proposal-print-preview" title="Открыть печать предварительного вывода">Предварительный PDF</button>
+                      <button class="equipment-button" type="button" id="proposal-save-document" title="Сохранить отображаемый текст в файл TXT">Сохранить TXT</button>
+                      <div id="proposal-copy"></div>
+                      <p id="proposal-document-status" class="proposal-help" role="status" hidden></p>
+                    </div>
+                  </details>
+                </footer>
               </div>
 
-              <aside class="proposal-sidebar" aria-labelledby="proposal-sidebar-heading">
+              <aside class="proposal-sidebar" aria-label="Черновик и сводка предложения">
+                <details class="proposal-document-bar" id="proposal-draft-tools">
+                  <summary title="Показать импорт спецификации и действия с черновиком">Спецификация и черновик</summary>
+                  <div class="proposal-draft-actions" role="group" aria-label="Действия с черновиком">
+                    <div class="proposal-draft-action">
+                      <button class="equipment-button" type="button" data-import-specification title="Загрузить файл оборудования и проверить строки перед переносом" aria-describedby="proposal-import-hint">Импорт спецификации</button>
+                      <small id="proposal-import-hint">Загрузите файл, проверьте позиции и выберите, дополнить список или заменить его.</small>
+                    </div>
+                    <div class="proposal-draft-action">
+                      <button class="equipment-button" type="button" id="proposal-save-draft" title="Скачать поля конструктора в файл JSON и продолжить работу позже" aria-describedby="proposal-save-hint">Скачать черновик</button>
+                      <small id="proposal-save-hint">JSON сохраняет поля, текущий шаг и примечания. Для готового текста используйте PDF или TXT.</small>
+                    </div>
+                    <div class="proposal-draft-action">
+                      <button class="equipment-button" type="button" id="proposal-open-draft" title="Восстановить поля и шаг из ранее скачанного JSON ServicePilot" aria-describedby="proposal-open-hint">Открыть черновик</button>
+                      <small id="proposal-open-hint">Продолжите ранее сохранённый расчёт из файла JSON ServicePilot.</small>
+                    </div>
+                    <div class="proposal-draft-action">
+                      <button class="equipment-button" type="button" id="proposal-reset" title="Очистить текущий расчёт и чат после подтверждения" aria-describedby="proposal-reset-hint">Новый диалог и расчёт</button>
+                      <small id="proposal-reset-hint">После подтверждения очистит форму и переписку для новой задачи.</small>
+                    </div>
+                    <input type="file" id="proposal-draft-file" accept=".json,application/json" hidden />
+                  </div>
+                </details>
                 <div class="proposal-sidebar-card">
                   <h3 id="proposal-sidebar-heading">Ваше предложение</h3>
                   <p id="proposal-mode">Свой сценарий</p>
@@ -451,6 +472,31 @@
         </div>
         <p id="specification-review-status" class="proposal-help" role="status"></p>
         <button type="button" class="proposal-primary" id="specification-review-apply">Применить и открыть конструктор</button>
+      </footer>
+    </dialog>
+
+    <dialog id="offer-word-dialog" class="equipment-dialog" aria-labelledby="offer-word-title">
+      <header class="equipment-header">
+        <h2 id="offer-word-title">Предпросмотр предложения Word</h2>
+        <button type="button" class="equipment-button" data-workspace-close title="Вернуться к итоговому шагу конструктора">К предложению</button>
+      </header>
+      <div class="offer-word-scroll">
+        <form id="offer-word-form">
+          <p class="dialog-note" id="offer-word-help">Укажите реквизиты и проверьте документ ниже. Пустые поля останутся подсказками в Word.</p>
+          <div class="proposal-fields offer-word-fields" role="group" aria-label="Реквизиты предложения" aria-describedby="offer-word-help">
+            <label class="proposal-field">Заказчик <input name="customer" maxlength="160" placeholder="Наименование организации" /></label>
+            <label class="proposal-field">Имя адресата <input name="recipient" maxlength="160" placeholder="Имя и фамилия" /></label>
+            <label class="proposal-field">Дата <input name="date" type="date" max="9999-12-31" /></label>
+            <label class="proposal-field">Город <input name="city" maxlength="160" placeholder="Город оформления" /></label>
+            <label class="proposal-field">Имя отправителя <input name="sender" maxlength="160" placeholder="Имя и фамилия" /></label>
+            <label class="proposal-field">Должность отправителя <input name="position" maxlength="160" placeholder="Должность" /></label>
+          </div>
+        </form>
+        <article class="offer-word-paper" id="offer-word-preview" aria-label="Вид документа"></article>
+      </div>
+      <footer class="offer-word-footer">
+        <p id="offer-word-status" class="proposal-help" role="status"></p>
+        <button type="button" class="proposal-primary" id="offer-word-download" title="Сохранить редактируемый документ Word на диск">Выгрузить Word (.docx)</button>
       </footer>
     </dialog>
 
@@ -666,6 +712,7 @@
     <script src="/proposal-intake.js" defer></script>
     <script src="/equipment-reference.js" defer></script>
     <script src="/workspace.js" defer></script>
+    <script src="/offer-docx.js" defer></script>
     <script src="/proposal.js" defer></script>
   </body>
 </html>
