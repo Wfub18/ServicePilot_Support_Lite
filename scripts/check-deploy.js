@@ -19,7 +19,7 @@ for (const group of ["dependencies", "devDependencies", "optionalDependencies"])
 assert.ok(config.functions["api/chat.js"], "Vercel API function must be configured");
 
 const publicRoot = path.join(root, "public");
-const assets = ["app.js", "favicon.svg", "index.html", "styles.css"];
+const assets = ["advisory.js", "app.js", "catalog-view.js", "catalog.js", "equipment-reference.js", "favicon.svg", "index.html", "offer-docx.js", "proposal-intake.js", "proposal-model.js", "proposal.css", "proposal.js", "styles.css", "workspace.js"];
 assert.deepEqual(fs.readdirSync(publicRoot).sort(), assets,
   "Review the public asset allowlist before publishing additional files");
 for (const asset of assets) {
@@ -41,12 +41,21 @@ for (const match of html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/gi)) {
   checkReference(match[1]);
 }
 assert.match(html, /<script\b[^>]*\bsrc=["']\/app\.js["']/i);
+assert.match(html, /<script\b[^>]*\bsrc=["']\/advisory\.js["']/i);
+assert.match(html, /<script\b[^>]*\bsrc=["']\/catalog\.js["']/i);
+assert.match(html, /<script\b[^>]*\bsrc=["']\/catalog-view\.js["']/i);
 assert.match(html, /<link\b[^>]*\bhref=["']\/styles\.css["']/i);
 assert.match(html, /<link\b[^>]*\bhref=["']\/favicon\.svg["']/i);
 const css = fs.readFileSync(path.join(publicRoot, "styles.css"), "utf8");
 for (const match of css.matchAll(/url\(\s*["']?([^"')\s]+)["']?\s*\)/gi)) {
   checkReference(match[1]);
 }
+
+const uploadRules = fs.readFileSync(path.join(root, ".vercelignore"), "utf8").split(/\r?\n/);
+for (const file of ["proposal-intake-prompt.js", "proposal-workflow.js"]) {
+  assert.ok(uploadRules.includes(`!/${file}`), `Vercel CLI uploads must include ${file}`);
+}
+for (const asset of assets) assert.ok(uploadRules.includes(`!/public/${asset}`), `Vercel CLI uploads must include ${asset}`);
 
 // Importing the handler must work without opening a server or calling a provider.
 global.fetch = async () => { throw new Error("External network disabled in deploy check"); };

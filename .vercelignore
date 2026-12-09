@@ -1,6 +1,9 @@
 # Upload only runtime sources/configuration. Applies to Vercel CLI uploads.
 /*
 !/server.js
+!/consultation.js
+!/proposal-intake-prompt.js
+!/proposal-workflow.js
 !/package.json
 !/vercel.json
 !/api/
@@ -10,5 +13,15 @@
 /public/*
 !/public/index.html
 !/public/app.js
+!/public/advisory.js
+!/public/equipment-reference.js
+!/public/catalog.js
+!/public/catalog-view.js
+!/public/proposal-model.js
+!/public/proposal-intake.js
+!/public/offer-docx.js
+!/public/proposal.js
+!/public/workspace.js
+!/public/proposal.css
 !/public/styles.css
 !/public/favicon.svg
