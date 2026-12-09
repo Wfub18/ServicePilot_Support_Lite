@@ -47,6 +47,7 @@
   let step = 0;
   let example = false;
   let dirty = false;
+  let emptyProposal;
   let ownDraft = null;
   let intakeQuestions = [];
   let proposalText = "";
@@ -62,6 +63,16 @@
   const serviceStatus = form.querySelector("#service-proposal-status");
   const serviceDialog = document.querySelector("#service-proposal-dialog");
   const serviceReviewContent = serviceDialog.querySelector("#service-review-content");
+  const resetButton = form.querySelector("#proposal-reset");
+  const resetDialog = document.querySelector("#proposal-reset-dialog");
+  const resetStatus = resetDialog.querySelector("#proposal-reset-status");
+  const resetNote = resetDialog.querySelector("#proposal-reset-note");
+  const resetConfirm = resetDialog.querySelector("#proposal-reset-confirm");
+  const homeManual = document.querySelector("#home-manual-constructor");
+  const homeManualNew = document.querySelector("#home-manual-new");
+  const homeImport = document.querySelector("#home-import-existing");
+  const homeImportNew = document.querySelector("#home-import-new");
+  let resetForImport = false;
   let periodEdited = false;
   let intakeStarted = false;
   let equipmentListSequence = 0;
@@ -132,6 +143,10 @@
     layout.append(note);
     return { layout, selects };
   }
+
+  const monitoringCoverage = form.querySelector("#proposal-monitoring-coverage");
+  const monitoringStatuses = statusControls("Обязательный мониторинг");
+  monitoringCoverage.append(monitoringStatuses.layout);
 
   const comparisonFields = form.querySelector(".workspace-comparison");
   const variantFields = optionNames.map((name, index) => {
@@ -249,6 +264,7 @@
       scopeNote: form.elements.scopeNote.value.trim(),
       monitoring: form.elements.monitoring.value,
       monitoringDetails: form.elements.monitoringDetails.value.trim(),
+      monitoringStatuses: readStatuses(monitoringStatuses, count),
       customer: form.elements.customer.value.trim(),
       economy: {
         months: readNumber(form.elements.months),
@@ -345,6 +361,11 @@
     const advice = form.querySelector("#proposal-step-advice");
     const more = form.querySelector("#proposal-more-actions");
     form.querySelector("#proposal-progress").textContent = `Шаг ${step + 1} из 4 · ${stageNames[step]}`;
+    resetButton.hidden = example;
+    const active = consultationState(data).active;
+    homeManual.textContent = example ? "Вернуться к своему расчёту" : active ? "Продолжить текущий расчёт" : "Открыть конструктор";
+    homeImport.textContent = example ? "Импортировать в учебный пример" : active ? "Импортировать в текущий расчёт" : "Выбрать файл";
+    homeManualNew.hidden = homeImportNew.hidden = example || !active;
     next.hidden = final && hasEquipment;
     next.disabled = step === 0 && !hasEquipment;
     back.hidden = step === 0;
@@ -420,6 +441,9 @@
     updateProposalTransferAction();
     form.querySelector("#proposal-no-coverage").hidden = items.length > 0;
     const targets = readTargets();
+    const monitoringRequired = form.elements.monitoring.value === "required";
+    monitoringCoverage.hidden = !monitoringRequired;
+    updateStatusControls(monitoringStatuses, names, "Обязательный мониторинг");
     for (const { id, input, statuses } of targetFields) {
       const { value, excluded } = targets[id];
       input.disabled = excluded;
@@ -429,7 +453,7 @@
     const overview = form.querySelectorAll("#proposal-overview dd");
     overview[0].textContent = items.length;
     overview[1].textContent = items.filter(({ severity }) => severity === "stop").length;
-    overview[2].textContent = Object.values(targets).filter(({ value, excluded }) => !excluded && value !== null && value !== "").length;
+    overview[2].textContent = Object.values(targets).filter(({ value, excluded }) => !excluded && value !== null && value !== "").length + Number(monitoringRequired);
     form.querySelector("#proposal-mode").textContent = example ? "Учебный пример · условные данные" : "Свой сценарий";
     form.querySelector("#proposal-example-bar").hidden = !example;
     const questions = form.querySelector("#proposal-intake-questions");
@@ -543,9 +567,9 @@
     return metrics;
   }
 
-  function renderCosts(data, costs, names) {
+  function renderCosts(data, costs, names, parent = report) {
     const { months, downtimeRate, options, likeForLike, rateSource, downtimeScope } = data.economy;
-    const card = section(`Экономика за ${months ?? "неуказанный период"} мес.`);
+    const card = section(months == null ? "Период оценки требует уточнения" : `Экономика за ${months} мес.`, parent);
     const labels = ["Показатель", ...names];
     card.append(element("p", `Объём оценки простоя: ${downtimeScope || "требует уточнения"}.`));
     if (costs.error) card.append(element("p", costs.error, "proposal-sample-mark"));
@@ -576,7 +600,7 @@
         }
       }
     } else {
-      card.append(element("p", "Для полного сравнения нужны прямые расходы по обоим вариантам. Введите 0 там, где затрат нет."));
+      card.append(element("p", "Для полного сравнения укажите прямые расходы по каждому варианту. Введите 0 там, где затрат нет."));
     }
     card.append(element("p", `Потери за час: ${rubles(downtimeRate)}. Основание: ${rateSource || "требует уточнения"}.`),
       element("p", likeForLike ? "Сопоставимость объёма, периода и учёта НДС отмечена пользователем." : "Сопоставимость вариантов пока не подтверждена."),
@@ -850,6 +874,7 @@
     intakeQuestions = [];
     periodEdited = false;
     intakeStarted = false;
+    emptyProposal = JSON.stringify(readProposal());
   }
 
   function setExampleCosts(values) {
@@ -935,6 +960,7 @@
     variantFields[1].source.value = "Условная предварительная смета. Покрытие СХД, прибытие и восстановление ожидают подтверждения.";
     form.elements.monitoring.value = "required";
     form.elements.monitoringDetails.value = "Серверы отгрузки и СХД круглосуточно.";
+    monitoringStatuses.selects[0].value = "gap";
     const costValues = [
       { contract: 60000, operations: 30000, oneTime: 0, repairs: 120000, downtimeHours: 30, downtimeSource: "Учебный журнал: 30 ч простоя отгрузки за 12 месяцев." },
       { contract: 80000, operations: 35000, oneTime: 60000, repairs: 50000, downtimeHours: 8, downtimeSource: "Допущение после внедрения резерва. Проверить пробным переключением." },
@@ -1038,6 +1064,7 @@
         data.sources.some((source) => !text(source, 400)) || !text(data.customer, 160) || !text(data.scopeNote, 1200)) return false;
     if (data.monitoring && !Object.hasOwn(monitoringLabels, data.monitoring)) return false;
     if (data.monitoringDetails !== undefined && !text(data.monitoringDetails, 400)) return false;
+    if (data.monitoringStatuses !== undefined && !validStatuses(data.monitoringStatuses)) return false;
     if (!Array.isArray(data.items) || data.items.length > 500 || data.items.some((item) => !item ||
         !Object.entries(assetFields).every(([key, limit]) => text(item[key], limit)) ||
         (item.family && !equipment.some(({ id }) => id === item.family)) ||
@@ -1111,15 +1138,15 @@
     status.hidden = false;
   }
 
-  function saveDraft() {
+  function saveDraft(showStatus = showFileStatus) {
     const file = captureDraft();
     if (!isDraftFile(file)) {
-      showFileStatus("Проверьте значения полей перед сохранением черновика.", true);
+      showStatus("Проверьте значения полей перед сохранением черновика.", true);
       return;
     }
     downloadFile("ServicePilot-draft.json", new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
     dirty = false;
-    showFileStatus("Скачивание черновика началось. Откройте сохранённый файл, чтобы продолжить работу.");
+    showStatus("Скачивание черновика началось. Откройте сохранённый файл, чтобы продолжить работу.");
   }
 
   async function openDraft() {
@@ -1161,6 +1188,9 @@
     };
     for (const [key, value] of Object.entries(entries)) form.elements[key].value = value ?? "";
     form.elements.likeForLike.checked = data.economy.likeForLike;
+    monitoringStatuses.selects.forEach((select, index) => {
+      select.value = data.monitoringStatuses?.[index] ?? "pending";
+    });
     comparisonFields.open = data.variants.some(({ name, type }) => name || type);
     data.variants.forEach(({ name, type, organization }, index) => {
       const fields = variantFields[index];
@@ -1194,7 +1224,7 @@
     showStep(saved.step, { validate: false });
   }
 
-  form.querySelector("#proposal-save-draft").addEventListener("click", saveDraft);
+  form.querySelector("#proposal-save-draft").addEventListener("click", () => saveDraft());
   form.querySelector("#proposal-save-document").addEventListener("click", saveProposalDocument);
   form.querySelector("#proposal-open-draft").addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", openDraft);
@@ -1210,11 +1240,15 @@
     const workRow = Array.from(rows.values()).find(({ workInput }) => workInput === target);
     const statuses = targetField?.statuses || rows.get(asset)?.statuses || workRow?.statuses;
     if (statuses) for (const select of statuses.selects) select.value = "pending";
+    if (target === form.elements.monitoring || target === form.elements.monitoringDetails) {
+      for (const select of monitoringStatuses.selects) select.value = "pending";
+    }
     const option = variantFields.findIndex(({ type, organization, source }) =>
       target === type || target === organization || target === source);
     if (option !== -1) {
       for (const row of rows.values()) row.statuses.selects[option].value = "pending";
       for (const requirement of targetFields) requirement.statuses.selects[option].value = "pending";
+      monitoringStatuses.selects[option].value = "pending";
     }
     dirty = true;
     updateOverview();
@@ -1226,13 +1260,44 @@
     updateOverview();
     asset.elements.family.focus();
   });
-  form.querySelector("#proposal-reset").addEventListener("click", () => {
-    if ((dirty || example || ownDraft || readItems().length || conversation.length || input.value.trim()) &&
-        !window.confirm("Начать новый диалог и расчёт? Текущая форма и переписка будут очищены.")) return;
+  function startNewCalculation({ focus = true } = {}) {
     ownDraft = null;
     startNewConversation({ focus: false });
     reset();
-    showStep(0);
+    showStep(0, { focus });
+  }
+
+  function requestNewCalculation(forImport = false) {
+    if (example) return;
+    if (!dirty && !intakeStarted && step === 0 && !consultationState().active && !conversation.length && !input.value.trim()) {
+      if (forImport) globalThis.ServicePilotWorkspace.openSpecification({ newCalculation: true });
+      else startNewCalculation();
+      return;
+    }
+    resetForImport = forImport;
+    resetNote.textContent = forImport
+      ? "После применения спецификации новый расчёт заменит текущую форму и AI-диалог. Скачайте черновик (JSON), если хотите позже продолжить текущий расчёт."
+      : "Новый расчёт очистит форму конструктора и AI-диалог. Скачайте черновик (JSON), если хотите позже открыть этот расчёт и продолжить с текущего шага.";
+    resetConfirm.textContent = forImport ? "Перейти к загрузке" : "Очистить и начать новый";
+    resetConfirm.title = forImport ? "Выбрать файл. Очистка произойдёт при подтверждении проверенных позиций." : "Очистить форму и чат и перейти к шагу «Инфраструктура»";
+    resetStatus.textContent = "";
+    resetDialog.showModal();
+  }
+
+  for (const button of [resetButton, homeManualNew, document.querySelector("#consultation-reset")]) {
+    button.addEventListener("click", () => requestNewCalculation());
+  }
+  homeImportNew.addEventListener("click", () => requestNewCalculation(true));
+  resetDialog.querySelector("#proposal-reset-save").addEventListener("click", () => {
+    saveDraft((message, invalid) => {
+      const next = resetForImport ? "перейдите к загрузке" : "начните новый расчёт";
+      resetStatus.textContent = invalid ? message : `Скачивание началось. Проверьте, что файл появился в загрузках, затем ${next}.`;
+    });
+  });
+  resetConfirm.addEventListener("click", () => {
+    resetDialog.close();
+    if (resetForImport) globalThis.ServicePilotWorkspace.openSpecification({ newCalculation: true });
+    else startNewCalculation();
   });
   form.querySelector("#proposal-exit-example").addEventListener("click", exitExample);
   for (const link of document.querySelectorAll("[data-open-constructor]")) {
@@ -1445,7 +1510,9 @@
     const selected = specificationDraft.rows.filter(({ included }) => included).length;
     specificationApply.disabled = selected === 0;
     specificationStatus.textContent = selected ? `Выбрано для переноса: ${selected}` : "Отметьте хотя бы одну позицию.";
-    specificationHelp.textContent = specificationAction.value === "replace"
+    specificationHelp.textContent = specificationDraft.newCalculation
+      ? "После подтверждения здесь начнётся новый расчёт с выбранными системами."
+      : specificationAction.value === "replace"
       ? "Существующие карточки оборудования и заполненные в них детали будут заменены выбранными строками."
       : "Уже заполненные поля в совпадающих карточках сохраняются. Комплектующие исходно не отмечены.";
   }
@@ -1500,22 +1567,25 @@
     updateSpecificationSelection();
   }
 
-  function openSpecificationReview(data) {
+  function openSpecificationReview(data, newCalculation) {
     const components = data.components || [];
     specificationDraft = {
       rows: [
         ...data.systems.map((values) => ({ values: { ...values }, group: "systems", included: true })),
         ...components.map((values) => ({ values: { ...values }, group: "components", included: false })),
       ],
-      questions: data.questions, page: 0,
+      questions: data.questions, page: 0, newCalculation,
     };
     specificationFilter.options[0].text = `Базовые системы (${data.systems.length})`;
     specificationFilter.options[1].text = `Комплектующие и доп. позиции (${components.length})`;
     specificationFilter.options[1].disabled = !components.length;
     specificationFilter.value = data.systems.length ? "systems" : "components";
     specificationAction.value = "merge";
+    specificationAction.closest("label").hidden = newCalculation;
+    specificationApply.textContent = newCalculation ? "Очистить прежний расчёт и применить" : "Применить и открыть конструктор";
     const note = specificationReview.querySelector("#specification-review-note");
-    note.textContent = example ? "Открыт учебный пример. Перенос изменит список внутри примера."
+    note.textContent = newCalculation ? "Проверьте позиции для нового расчёта. Если закрыть это окно, текущий расчёт останется в форме."
+      : example ? "Открыт учебный пример. Перенос изменит список внутри примера."
       : "Исправьте модели, количество и площадки прямо здесь. Снимите отметку с лишних строк.";
     const questions = specificationReview.querySelector("#specification-review-questions");
     questions.hidden = !data.questions.length;
@@ -1561,7 +1631,9 @@
       const value = String(values[key] ?? "").trim();
       return value ? [[key, key === "quantity" ? Number(value) : value]] : [];
     })));
-    if (specificationAction.value === "replace") {
+    if (specificationDraft.newCalculation) {
+      startNewCalculation({ focus: false });
+    } else if (specificationAction.value === "replace") {
       const hasCurrent = readItems().length || Array.from(rows.values()).some(({ workInput }) => workInput.value.trim());
       if (hasCurrent && !window.confirm("Заменить текущий список оборудования? Существующие карточки и их детали будут удалены.")) return;
       rows.clear();
@@ -1585,7 +1657,13 @@
 
   globalThis.ServicePilotProposalReview = {
     canPopulateFromChat,
-    open: (data, { source } = {}) => source === "file" ? openSpecificationReview(data) : reviewIntake(data),
+    consultationState,
+    consultationContext,
+    consultationSummary,
+    openStep: showStep,
+    requestNewImport: () => requestNewCalculation(true),
+    open: (data, { source, newCalculation = false } = {}) => source === "file"
+      ? openSpecificationReview(data, newCalculation) : reviewIntake(data),
   };
   intakeDialog.querySelector("#proposal-intake-close").addEventListener("click", () => intakeDialog.close());
   intakeDialog.addEventListener("close", () => {
@@ -1607,10 +1685,10 @@
   });
 
   function serviceSnapshot(data, model) {
-    const { customer, scopeNote, monitoring, monitoringDetails, items, targets, variants } = data;
+    const { customer, scopeNote, monitoring, monitoringDetails, monitoringStatuses, items, targets, variants } = data;
     const { decision, coverage, unspecified } = model;
     return {
-      customer, scopeNote, monitoring, monitoringDetails, учебныйПример: example,
+      customer, scopeNote, monitoring, monitoringDetails, monitoringStatuses, учебныйПример: example,
       items: items.map((item) => Object.fromEntries(Object.entries(item).filter(([, value]) => value !== "" && value !== null))),
       targets, variants, coverage, unspecified, decision: { choice: decision.choice, candidate: decision.candidate },
     };
@@ -1629,7 +1707,7 @@
       element("h3", "Условия поддержки"),
       list([
         ...model.targets.map(({ name, value }) => `${name} — ${value}`),
-        `Мониторинг — ${monitoringLabels[data.monitoring] || "уточняется"}${data.monitoringDetails ? ` · ${data.monitoringDetails}` : ""}`,
+        data.monitoring !== "required" && `Мониторинг — ${monitoringLabels[data.monitoring] || "уточняется"}${data.monitoringDetails ? ` · ${data.monitoringDetails}` : ""}`,
         data.scopeNote,
         model.unspecified.length && `Уточнить: ${model.unspecified.join(", ")}.`,
       ].filter(Boolean)),
@@ -1752,6 +1830,24 @@
   form.querySelector("#proposal-step-advice").addEventListener("click", () =>
     discuss(step, form.querySelector("#proposal-advice-status")));
 
+  const calculationCostDialog = document.querySelector("#calculation-cost-dialog");
+  const calculationCostResult = calculationCostDialog.querySelector("#calculation-cost-result");
+  document.querySelector("#open-calculation-costs").addEventListener("click", () => {
+    const data = readProposal();
+    const { costs, variants } = buildProposal(data);
+    calculationCostResult.replaceChildren();
+    if (example) calculationCostResult.append(element("p", "Учебный пример. Все цифры условные.", "proposal-sample-mark"));
+    if (variants.length > 2) {
+      calculationCostResult.append(element("p", "На узком экране таблицы можно прокручивать по горизонтали.", "proposal-help proposal-scroll-hint"));
+    }
+    renderCosts(data, costs, variants.map(({ name }) => name), calculationCostResult);
+    calculationCostDialog.showModal();
+  });
+  calculationCostDialog.querySelector("#edit-calculation-costs").addEventListener("click", () => {
+    calculationCostDialog.close();
+    showStep(2);
+  });
+
   const offerDialog = document.querySelector("#offer-discussion");
   const offerForm = offerDialog.querySelector("#offer-discussion-form");
   const offerQuestion = offerForm.querySelector("#offer-discussion-question");
@@ -1763,13 +1859,78 @@
     return JSON.stringify([example, data, intakeQuestions]);
   }
 
+  function calculationSnapshot(data, model) {
+    return {
+      ...serviceSnapshot(data, model), next: model.decision.next,
+      economics: data.economy, estimates: model.costs.estimates, comparable: model.comparable,
+      breakEvenHours: model.costs.breakEvenHours, sources: data.sources,
+    };
+  }
+
+  function consultationState(data = readProposal()) {
+    return { active: example || JSON.stringify(data) !== emptyProposal, example };
+  }
+
+  function consultationSummary() {
+    const data = readProposal();
+    if (!consultationState(data).active) return undefined;
+    const model = buildProposal(data);
+    const systems = model.assets.slice(0, 5).map(({ title, item }) => [
+      title, item.quantity != null && `${item.quantity} шт.`, item.location, item.process && `процесс «${item.process}»`,
+    ].filter(Boolean).join(" · "));
+    const requirements = model.targets.map(({ name, value }) => `${name} — ${value}`);
+    if (data.monitoring && data.monitoring !== "required") {
+      requirements.push(`Мониторинг — ${monitoringLabels[data.monitoring]}${data.monitoringDetails ? ` · ${data.monitoringDetails}` : ""}`);
+    }
+    const estimates = model.costs.estimates;
+    const totalKnown = estimates?.every(({ total }) => total !== null);
+    const costLabel = totalKnown ? `затраты с простоем за ${data.economy.months} мес.` : `прямые затраты за ${data.economy.months} мес.`;
+    const coverage = model.variants.map(({ name }, index) => {
+      const estimate = estimates?.[index];
+      return `${name} — ${coverageLabels[model.coverage[index]].toLowerCase()}${estimate ? ` · ${rubles(totalKnown ? estimate.total : estimate.direct)}` : ""}`;
+    });
+    const missingProcess = data.items.some(({ process }) => !process);
+    const missingLocation = data.items.some(({ location }) => !location);
+    const coveragePending = model.coverage.includes("pending");
+    const allHaveGaps = model.coverage.every((status) => status === "gap");
+    const questions = [
+      missingProcess && "Укажите зависимые процессы для оставшихся позиций.",
+      missingLocation && "Укажите площадки для оставшихся позиций.",
+      model.unspecified.length > 0 && `Уточните применимые условия: ${model.unspecified.join(", ").toLowerCase()}.`,
+      data.items.length > 0 && coveragePending && "Подтвердите, какие работы и сроки входят в варианты поддержки.",
+      allHaveGaps && "Найдите вариант, который покрывает обязательные условия поддержки.",
+      Boolean(estimates) && !totalKnown && "Уточните потери и ожидаемые часы простоя для полного сравнения.",
+      Boolean(estimates) && totalKnown && !model.comparable && "Сверьте объём поддержки, период, НДС и источники цифр.",
+    ].filter(Boolean);
+    const next = !systems.length || missingProcess || missingLocation ? { step: 0, label: "Проверить инфраструктуру" }
+      : model.unspecified.length || coveragePending || allHaveGaps ? { step: 1, label: "Проверить условия поддержки" }
+        : !totalKnown || !model.comparable ? { step: 2, label: "Проверить экономику" }
+          : { step: 3, label: "Посмотреть предложение" };
+    return {
+      example, systems, moreSystems: data.items.length - systems.length,
+      requirements, coverage, questions, next,
+      costs: estimates ? `В строках показаны ${costLabel}.` : "Сравнение затрат пока не заполнено.",
+    };
+  }
+
+  function consultationContext() {
+    const data = readProposal();
+    if (!consultationState(data).active) return undefined;
+    const { items, ...summary } = calculationSnapshot(data, buildProposal(data));
+    const included = [];
+    // Leave room for chat history and keep complete rows when the inventory is large.
+    let remaining = 16_000 - JSON.stringify({ ...summary, items: [], omittedSystems: items.length }).length;
+    for (const item of items) {
+      remaining -= JSON.stringify(item).length + 1;
+      if (remaining < 0) break;
+      included.push(item);
+    }
+    return JSON.stringify({ ...summary, items: included, omittedSystems: items.length - included.length });
+  }
+
   function offerContext(data, model) {
     const draft = serviceDraft?.key === JSON.stringify(data) ? serviceDraft.result : undefined;
-    return JSON.stringify({
-      ...serviceSnapshot(data, model), proposal: draft, next: model.decision.next,
-      economics: data.economy, estimates: model.costs.estimates, comparable: model.comparable,
-      breakEvenHours: model.costs.breakEvenHours, sources: data.sources, questions: intakeQuestions,
-    });
+    return JSON.stringify({ ...calculationSnapshot(data, model), proposal: draft, questions: intakeQuestions });
   }
 
   function renderOfferDiscussion(discussion) {
@@ -1898,8 +2059,8 @@
       title: "Требования к SLA",
       paragraphs: [
         content.slaReason,
-        data.monitoring && `Мониторинг — ${monitoringLabels[data.monitoring].toLowerCase()}.`,
-        data.monitoringDetails, data.scopeNote,
+        data.monitoring && data.monitoring !== "required" && `Мониторинг — ${monitoringLabels[data.monitoring].toLowerCase()}.`,
+        data.monitoring !== "required" && data.monitoringDetails, data.scopeNote,
       ].filter(Boolean),
       notes: [
         unspecified.length && `Требуют уточнения: ${unspecified.join(", ")}.`,
@@ -2028,7 +2189,11 @@
   });
   wordDownload.addEventListener("click", async () => {
     if (!wordForm.reportValidity() || serviceDraft?.key !== JSON.stringify(readProposal())) return;
-    const filename = "ServicePilot-Offer.docx";
+    const now = new Date();
+    const timestamp = [now.getFullYear(), now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes()]
+      .map((part) => String(part).padStart(2, "0"))
+      .join("-");
+    const filename = `ServicePilot-Offer-${timestamp}.docx`;
     wordStatus.textContent = "";
     wordDownload.disabled = true;
     try {

@@ -84,6 +84,31 @@ test("requires documented and comparable data for selection", () => {
   assert.match(buildProposal(data).decision.title, /проверки исходных данных/);
 });
 
+test("required monitoring must be covered before recommending a variant, including old drafts without its statuses", () => {
+  const data = scenario();
+  data.monitoring = "required";
+  data.monitoringDetails = "Круглосуточный мониторинг СХД";
+  data.items[0].statuses[1] = "covered";
+  for (const target of Object.values(data.targets)) {
+    if (!target.excluded) target.statuses[1] = "covered";
+  }
+  let proposal = buildProposal(data);
+  assert.equal(proposal.coverage[1], "pending");
+  assert.equal(proposal.decision.choice, undefined);
+  assert.deepEqual(proposal.targets.at(-1), {
+    name: "Мониторинг", value: data.monitoringDetails, statuses: ["pending", "pending"],
+  });
+  data.monitoringStatuses = ["gap", "gap"];
+  assert.deepEqual(buildProposal(data).coverage, ["gap", "gap"]);
+  data.monitoringStatuses[1] = "covered";
+  assert.equal(buildProposal(data).decision.choice, 1);
+  data.monitoring = "optional";
+  data.monitoringStatuses[1] = "gap";
+  proposal = buildProposal(data);
+  assert.equal(proposal.decision.choice, 1);
+  assert.equal(proposal.targets.some(({ name }) => name === "Мониторинг"), false);
+});
+
 test("unknown and zero are different, incomplete and implausible inputs cannot produce a total", () => {
   const data = scenario();
   data.economy.downtimeRate = null;

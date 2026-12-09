@@ -77,7 +77,6 @@ button {
   margin-left: auto;
 }
 
-.new-conversation-button,
 .equipment-button,
 .copy-summary-button {
   min-height: 44px;
@@ -91,7 +90,6 @@ button {
   cursor: pointer;
 }
 
-.new-conversation-button:hover,
 .equipment-button:hover,
 .copy-summary-button:hover {
   background: var(--blue-soft);
@@ -206,6 +204,9 @@ button {
 .map-checkbox { display: flex; align-items: start; gap: 6px; }
 .map-checkbox input { width: 18px; height: 18px; margin: 0; accent-color: var(--blue); flex: 0 0 auto; }
 .map-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 15px; }
+#support-map [hidden] { display: none; }
+.map-calculation-actions { padding-top: 12px; }
+.map-calculation-actions a { display: inline-flex; align-items: center; text-decoration: none; }
 
 .messages {
   max-height: min(500px, 58dvh);

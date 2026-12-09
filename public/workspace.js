@@ -59,7 +59,7 @@
     return outcome.data;
   }
 
-  globalThis.ServicePilotWorkspace = { show, request };
+  globalThis.ServicePilotWorkspace = { show, request, openSpecification };
   for (const button of document.querySelectorAll("[data-workspace-close]")) {
     button.addEventListener("click", () => button.closest("dialog").close());
   }
@@ -68,12 +68,32 @@
   const form = document.querySelector("#specification-form");
   const input = document.querySelector("#specification-file");
   const status = document.querySelector("#specification-status");
+  const destination = document.querySelector("#specification-destination");
+  const startNew = document.querySelector("#specification-start-new");
   const submit = form.querySelector("button[type=submit]");
   const extensions = input.accept.split(",");
   let run;
-  for (const button of document.querySelectorAll("[data-import-specification]")) {
-    button.addEventListener("click", () => dialog.showModal());
+  let newCalculation = false;
+
+  function openSpecification({ newCalculation: startFresh = false } = {}) {
+    const { active, example } = globalThis.ServicePilotProposalReview?.consultationState() ?? {};
+    newCalculation = startFresh;
+    startNew.hidden = startFresh || !active || example;
+    destination.textContent = startFresh
+      ? "Импорт в новый расчёт. Текущий расчёт останется в форме до подтверждения проверенных позиций."
+      : example ? "Импорт в учебный пример. Перед переносом проверьте позиции."
+        : active ? "Импорт в текущий расчёт. На проверке можно дополнить или заменить список оборудования."
+          : "Загрузите спецификацию. Перед переносом выберите базовые системы и поправьте модели, количество и площадки.";
+    dialog.showModal();
   }
+
+  for (const button of document.querySelectorAll("[data-import-specification]")) {
+    button.addEventListener("click", () => openSpecification());
+  }
+  startNew.addEventListener("click", () => {
+    dialog.close();
+    globalThis.ServicePilotProposalReview?.requestNewImport();
+  });
 
   function readFile(file) {
     return new Promise((resolve, reject) => {
@@ -90,6 +110,7 @@
     run = undefined;
     submit.disabled = false;
     input.disabled = false;
+    startNew.disabled = false;
     form.reset();
     status.textContent = "";
   });
@@ -104,9 +125,11 @@
       return;
     }
     const controller = new AbortController();
+    const startFresh = newCalculation;
     run = controller;
     input.disabled = true;
     submit.disabled = true;
+    startNew.disabled = true;
     status.textContent = "AI разбирает спецификацию…";
     try {
       const base64 = await readFile(file);
@@ -119,7 +142,7 @@
         return;
       }
       dialog.close();
-      globalThis.ServicePilotProposalReview.open(data, { source: "file" });
+      globalThis.ServicePilotProposalReview.open(data, { source: "file", newCalculation: startFresh });
     } catch (error) {
       if (!controller.signal.aborted) {
         status.textContent = error.message === "Некорректное сообщение."
@@ -131,6 +154,7 @@
         run = undefined;
         input.disabled = false;
         submit.disabled = false;
+        startNew.disabled = false;
       }
     }
   });

@@ -262,6 +262,9 @@
 .proposal-disclosure summary { cursor: pointer; color: #155b4b; font-weight: 650; }
 .proposal-disclosure p { margin: 5px 0 0; }
 .chat-navigation { margin-top: 8px; }
+.chat-navigation a { display: inline-flex; align-items: center; text-decoration: none; }
+.consultation-chat-tools { margin-top: 8px; }
+.consultation-chat-tools small { display: block; margin-top: 4px; color: var(--muted); }
 @media (max-width: 590px) {
   .proposal :is(input, select, textarea, h2, button) { scroll-margin-block-start: 190px; }
   #proposal-sources { grid-template-columns: minmax(0, 1fr); }
@@ -415,10 +418,15 @@
 .workspace-section-head h1 { margin: 0 0 6px; font-size: clamp(1.65rem, 3vw, 2.5rem); letter-spacing: -.025em; }
 .workspace-section-head p { margin: 0 0 12px; color: #425e67; }
 .workspace-inline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#specification-start-new { margin-bottom: 12px; }
+.spec-review-tools > label[hidden] { display: none; }
 .workspace-requirements { margin: 12px 0; }
 .workspace-quick { margin-block: 8px 0; text-align: left; }
 .workspace-quick summary { color: #14594f; cursor: pointer; }
 .workspace-quick .starting-points { margin-top: 8px; }
+.workspace-quick .starting-points[hidden] { display: none; }
+.workspace-quick .start-button small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
+.calculation-cost-actions { margin-bottom: 12px; }
 .workspace-confirm, .workspace-ai-result {
   margin: 0 0 12px;
   padding: 14px;
@@ -467,8 +475,8 @@
 .workspace-comparison > .proposal-fields { margin-block: 12px; }
 @media screen and (min-width: 791px) {
   .proposal-sidebar {
-    top: 104px;
-    max-height: calc(100dvh - 120px);
+    top: 124px;
+    max-height: calc(100dvh - 140px);
     overflow: auto;
   }
 }
@@ -534,7 +542,9 @@
 #chat-to-proposal[hidden] { display: none; }
 
 #proposal[data-workspace-view] { margin-inline: 0; }
-.proposal-progress { margin: 0 2px 5px; font-size: .87rem; font-weight: 720; color: #155b4b; }
+.proposal-toolbar-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-bottom: 5px; }
+.proposal-progress { margin: 0 2px; font-size: .87rem; font-weight: 720; color: #155b4b; }
+#proposal-reset-status:empty { margin: 0; }
 .proposal-actions {
   display: grid;
   gap: 8px;
@@ -570,6 +580,7 @@
 .proposal-next-hint { font-weight: 580; }
 
 #proposal-coverage-guide { margin: 0 0 12px; }
+#proposal-monitoring-coverage { margin: 0 0 12px; }
 #proposal-coverage-guide ul { padding-inline-start: 20px; margin: 7px 0; }
 #proposal-coverage-guide li + li { margin-top: 5px; }
 #offer-word-dialog {

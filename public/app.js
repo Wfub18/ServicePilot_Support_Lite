@@ -16,7 +16,7 @@ let isSending = false;
 let requestId = 0;
 let activeController = null;
 
-function startNewConversation({ focus = true } = {}) {
+function startNewConversation({ focus = true, resetTools = true } = {}) {
   // Invalidate first: an aborted request must never affect the next dialogue.
   requestId += 1;
   activeController?.abort();
@@ -27,9 +27,11 @@ function startNewConversation({ focus = true } = {}) {
   input.value = "";
   if (draftStatus) draftStatus.textContent = "";
   if (transferStatus) transferStatus.hidden = true;
-  resetEquipment?.();
-  resetTco?.();
-  supportMap?.reset();
+  if (resetTools) {
+    resetEquipment?.();
+    resetTco?.();
+    supportMap?.reset();
+  }
   resizeInput();
   setSending(false);
   if (focus) input.focus();
@@ -139,7 +141,7 @@ function prepareDraft(text, status, dialog) {
   }
   dialog?.close();
   input.value = draft;
-  draftStatus.textContent = "Данные добавлены в черновик. Отправьте сообщение, когда будете готовы.";
+  draftStatus.textContent = "Черновик готов. Проверьте текст и отправьте сообщение, когда будете готовы.";
   globalThis.ServicePilotWorkspace?.show("consultation");
   resizeInput();
   input.focus();
@@ -172,6 +174,11 @@ function formatEquipment({ group, manufacturer, model, quantity }) {
 function setupSupportMap(map) {
   const mapForm = map.querySelector("#map-form");
   const content = map.querySelector("#map-content");
+  const heading = map.querySelector("#support-map-heading");
+  const source = map.querySelector("#support-map-source");
+  const calculationActions = map.querySelector("#map-calculation-actions");
+  const calculationNext = map.querySelector("#map-calculation-next");
+  const quickTools = map.querySelector("#map-quick-tools");
   const toggle = document.querySelector("#toggle-support-map");
   const catalog = globalThis.ServicePilotCatalog;
   let equipment = { items: [] };
@@ -203,19 +210,66 @@ function setupSupportMap(map) {
     element.append(paragraph);
   }
 
+  function addList(section, values) {
+    const list = document.createElement("ul");
+    for (const value of values) {
+      const item = document.createElement("li");
+      item.textContent = value;
+      list.append(item);
+    }
+    section.append(list);
+  }
+
+  function renderCalculation({ example, systems, moreSystems, requirements, coverage, costs, questions, next }) {
+    heading.textContent = example ? "Сводка учебного примера" : "Сводка текущего расчёта";
+    source.textContent = "Данные из конструктора";
+    const infrastructure = section("Системы и бизнес-процессы");
+    if (systems.length) addList(infrastructure, systems);
+    else addParagraph(infrastructure, "Добавьте оборудование или сервисы, которые нужно поддерживать.", "map-muted");
+    if (moreSystems) addParagraph(infrastructure, `Остальные позиции (${moreSystems}) доступны в конструкторе.`, "map-muted");
+
+    const terms = section("Введённые требования к поддержке");
+    if (requirements.length) addList(terms, requirements);
+    else addParagraph(terms, "Условия поддержки пока не указаны.", "map-muted");
+
+    const options = section("Покрытие и затраты");
+    addList(options, coverage);
+    if (costs) addParagraph(options, costs, "map-muted");
+
+    const sections = [infrastructure, terms, options];
+    if (questions.length) {
+      const openQuestions = section("Что проверить в расчёте");
+      addList(openQuestions, questions);
+      sections.push(openQuestions);
+    }
+    calculationNext.textContent = next.label;
+    calculationNext.dataset.step = next.step;
+    content.replaceChildren(...sections);
+  }
+
   function render() {
+    const calculation = globalThis.ServicePilotProposalReview?.consultationSummary?.();
+    calculationActions.hidden = !calculation;
+    quickTools.hidden = Boolean(calculation);
+    if (calculation) {
+      renderCalculation(calculation);
+      return;
+    }
+
+    heading.textContent = "Карта быстрой консультации";
+    source.textContent = "Данные из быстрых форм консультации";
     const office = readConfirmed();
+    const sections = [];
     const systems = section("Системы и бизнес-процессы");
     const supported = [office.systems, ...equipment.items.map(formatEquipment)].filter(Boolean);
     const processes = [...new Set([office.processes, equipment.businessProcess].filter(Boolean))];
-    addParagraph(systems, supported.length ? supported.join("; ") : `Системы · ${NEEDS_CLARIFICATION}`,
-      supported.length ? "" : "clarification");
-    addParagraph(systems, processes.length ? `Процессы · ${processes.join("; ")}` : `Процессы · ${NEEDS_CLARIFICATION}`,
-      processes.length ? "" : "clarification");
+    if (supported.length) addList(systems, supported);
+    if (processes.length) addParagraph(systems, `Процессы · ${processes.join(", ")}`);
     if (equipment.businessImpact) addParagraph(systems, `Последствия сбоя · ${equipment.businessImpact}`);
+    if (supported.length || processes.length || equipment.businessImpact) sections.push(systems);
 
-    const requirements = section("Подтверждённые требования");
-    const confirmed = [
+    const requirements = section("Введённые требования к поддержке");
+    const terms = [
       office.users && `${office.users} польз.`,
       equipment.location && `Площадка · ${equipment.location}`,
       office.supportTerms && `График и реакция · ${office.supportTerms}`,
@@ -223,39 +277,22 @@ function setupSupportMap(map) {
       equipment.supportStatus && `Текущий контракт · ${equipment.supportStatus}`,
       office.customTerms && "Смешанный график или гарантия восстановления",
     ].filter(Boolean);
-    if (confirmed.length) {
-      const list = document.createElement("ul");
-      for (const value of confirmed) {
-        const item = document.createElement("li");
-        item.textContent = value;
-        list.append(item);
-      }
-      requirements.append(list);
+    if (terms.length) {
+      addList(requirements, terms);
+      sections.push(requirements);
     }
-    const questions = [];
-    if (!office.users && !equipment.items.length) questions.push("число пользователей");
-    if (!equipment.location) questions.push("площадка");
-    if (!(office.supportTerms || equipment.sla)) questions.push("график и реакция");
-    if (!equipment.businessImpact) questions.push("допустимый простой");
-    if (equipment.items.length && !equipment.supportStatus) questions.push("гарантия или контракт");
-    if (questions.length) addParagraph(requirements, `${NEEDS_CLARIFICATION} · ${questions.join(", ")}`, "clarification");
 
-    const coverage = section("Стандарт и индивидуальная оценка");
     if (office.plan) {
+      const coverage = section("Выбранный учебный пакет");
       const { name, price, support, reaction, visits, monitoring, users } = office.plan;
       addParagraph(coverage, `${name} · ${price} (учебный каталог)`);
       addParagraph(coverage, `${support} Реакция P1 — ${reaction.P1}. ${visits} ${monitoring}`);
       if (office.users && (Number(office.users) < users.min || Number(office.users) > users.max)) {
         addParagraph(coverage, "Число пользователей вне основного диапазона. Уточните применимость пакета.", "clarification");
       }
-    } else {
-      addParagraph(coverage, "В стандарте предусмотрена удалённая помощь с рабочими местами, локальной сетью, Wi‑Fi и VPN.");
+      sections.push(coverage);
     }
-    const individual = office.customTerms || equipment.items.length > 0;
-    addParagraph(coverage, "Покрытие конкретных моделей, смешанный график и гарантированный срок восстановления согласуются отдельно.",
-      individual ? "clarification" : "map-muted");
 
-    const sections = [systems, requirements, coverage];
     if (comparison) {
       const costs = section(comparison.example ? "Сравнение затрат · учебный пример" : "Сравнение затрат");
       const { months, rows, threshold } = comparison;
@@ -263,6 +300,11 @@ function setupSupportMap(map) {
       addParagraph(costs, `Потери от простоя · ${rows[2][1]} / ${rows[2][2]}`);
       addParagraph(costs, threshold, rows[2].includes("Нет оценки") ? "clarification" : "map-muted");
       sections.push(costs);
+    }
+    if (!sections.length) {
+      const empty = section("Данные пока не добавлены");
+      addParagraph(empty, "Быстрые формы доступны в разделе «С чего начать». После заполнения конструктора здесь появится сводка расчёта.", "map-muted");
+      sections.push(empty);
     }
     content.replaceChildren(...sections);
   }
@@ -278,6 +320,14 @@ function setupSupportMap(map) {
     toggle.setAttribute("aria-expanded", String(expanded));
     if (expanded) toggle.scrollIntoView({ block: "start" });
   });
+  calculationNext.addEventListener("click", (event) => {
+    event.preventDefault();
+    globalThis.ServicePilotProposalReview?.openStep(Number(calculationNext.dataset.step));
+  });
+  document.addEventListener("servicepilot:view", ({ detail }) => {
+    if (detail === "consultation") render();
+  });
+  render();
 
   return {
     readConfirmed,
@@ -641,15 +691,41 @@ function resizeInput() {
 }
 
 const transferHint = document.querySelector("#chat-to-proposal-hint");
-const initialTransferHint = transferHint?.textContent;
+const consultationIntro = document.querySelector("#consultation-intro");
+const consultationHeading = document.querySelector("#chat-heading");
+const consultationConstructor = document.querySelector("#consultation-constructor");
+const consultationReset = document.querySelector("#consultation-reset");
+const consultationChatTools = document.querySelector("#consultation-chat-tools");
+const consultationActionHeading = document.querySelector("#consultation-action-heading");
+const consultationCalculationActions = document.querySelector("#consultation-calculation-actions");
+const consultationNewActions = document.querySelector("#consultation-new-actions");
+const initialConsultationIntro = consultationIntro?.textContent;
 
 function updateProposalTransferAction() {
   if (!transferButton) return;
-  const canPopulate = globalThis.ServicePilotProposalReview?.canPopulateFromChat?.() ?? true;
+  const proposal = globalThis.ServicePilotProposalReview;
+  const canPopulate = proposal?.canPopulateFromChat?.() ?? true;
   transferButton.hidden = !canPopulate;
   transferButton.disabled = !canPopulate || isSending || !conversation.some(({ role }) => role === "user");
-  if (transferHint) transferHint.textContent = canPopulate ? initialTransferHint
-    : "Конструктор уже заполнен. Вернитесь к его редактированию, затем подготовьте предложение на последнем шаге.";
+  if (transferHint) transferHint.hidden = !canPopulate;
+  if (!consultationIntro) return;
+  const { active = false, example = false } = proposal?.consultationState?.() ?? {};
+  consultationIntro.textContent = active
+    ? "При отправке вопроса AI получит актуальные данные конструктора — оборудование, требования SLA и затраты. Правки вносите в конструкторе."
+    : initialConsultationIntro;
+  consultationHeading.textContent = example ? "Чат по учебному примеру" : active ? "Чат по текущему расчёту" : "Чат по новой задаче";
+  consultationConstructor.textContent = example ? "К учебному примеру" : active ? "К текущему расчёту" : "Открыть конструктор";
+  consultationReset.hidden = example;
+  consultationChatTools.hidden = !conversation.length;
+  consultationActionHeading.textContent = example ? "Действия по учебному примеру" : active ? "Действия по текущему расчёту" : "С чего начать";
+  consultationCalculationActions.hidden = !active;
+  consultationNewActions.hidden = active;
+  if (!conversation.length) {
+    const greeting = messagesElement.firstElementChild.querySelector(".bubble");
+    const text = active ? "Что хотите уточнить по расчёту? Например, спросите о покрытии оборудования, сроках SLA или причинах разницы в затратах."
+      : initialGreeting.querySelector(".bubble").textContent;
+    if (greeting.textContent !== text) greeting.textContent = text;
+  }
 }
 
 function setSending(value) {
@@ -671,10 +747,11 @@ async function sendMessage(text) {
   setSending(true);
 
   try {
+    const context = globalThis.ServicePilotProposalReview?.consultationContext?.();
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: conversation.slice(-24) }),
+      body: JSON.stringify({ messages: conversation.slice(-24), context }),
       signal: controller.signal,
     });
     if (!isCurrent()) {
@@ -797,7 +874,7 @@ form.addEventListener("submit", async (event) => {
 });
 
 input.addEventListener("input", resizeInput);
-newConversationButton.addEventListener("click", startNewConversation);
+newConversationButton.addEventListener("click", () => startNewConversation({ resetTools: false }));
 input.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
@@ -815,7 +892,12 @@ if (mapElement) {
   for (const button of document.querySelectorAll("[data-open-dialog]")) {
     button.addEventListener("click", () => document.getElementById(button.dataset.openDialog).showModal());
   }
-  document.querySelector("#draft-office-question").addEventListener("click", () => {
-    prepareDraft("Помогите подобрать пакет IT-поддержки для нашего офиса. Какие данные нужны для сравнения?", draftStatus);
-  });
+  const consultationPrompts = {
+    "draft-support-package": "Помоги подобрать пакет поддержки для моей ИТ-инфраструктуры. Какие сведения о системах, их критичности и условиях обслуживания нужны для выбора?",
+    "draft-calculation-equipment": "Разберите оборудование и зависимые процессы из текущего расчёта. Назовите главные риски отказа, что известно о резерве и какие проверки стоит сделать до выбора поддержки.",
+    "draft-calculation-sla": "Разберите введённые требования SLA и покрытие вариантов из текущего расчёта. Какие разрывы видны и какие условия нужно подтвердить у исполнителя? Разделяйте реакцию, прибытие инженера, восстановление и допустимую потерю данных.",
+  };
+  for (const [id, question] of Object.entries(consultationPrompts)) {
+    document.getElementById(id).addEventListener("click", () => prepareDraft(question, draftStatus));
+  }
 }

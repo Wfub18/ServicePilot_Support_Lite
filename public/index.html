@@ -35,7 +35,7 @@
             <div>
               <p class="workspace-kicker">Сервисное предложение</p>
               <h1 id="main-heading">Подберите ИТ-поддержку и обоснуйте её стоимость</h1>
-              <p>Рабочее место для ИТ-руководителей и специалистов по сервису. Укажите системы и риски для бизнеса, чтобы решить, что включить в поддержку и какие затраты оправданы.</p>
+              <p>AI-консультант и конфигуратор поддержки ИТ инфраструктуры для ИТ-руководителей и специалистов по сервису. Укажите системы и риски для бизнеса, чтобы решить, что включить в поддержку и какие затраты оправданы.</p>
               <a class="workspace-quiet-link" href="#examples">Посмотреть готовый пример <span aria-hidden="true">→</span></a>
             </div>
             <div class="workspace-outcome">
@@ -53,7 +53,10 @@
               <span class="workspace-entry-icon" aria-hidden="true">↑</span>
               <h3>Загрузить спецификацию</h3>
               <p>AI распознает типы, модели и количество. Вы проверите результат и отредактируете карточки в конструкторе.</p>
-              <button type="button" class="proposal-primary" data-import-specification>Выбрать файл</button>
+              <div class="workspace-inline-actions">
+                <button type="button" class="proposal-primary" id="home-import-existing" data-import-specification>Выбрать файл</button>
+                <button type="button" class="equipment-button" id="home-import-new" title="Сначала предложит скачать текущий черновик. Новый расчёт начнётся после проверки файла." hidden>Импортировать в новый расчёт</button>
+              </div>
               <small>Excel, Word, PDF, изображения, CSV и текст</small>
             </article>
             <article class="workspace-entry">
@@ -66,7 +69,10 @@
               <span class="workspace-entry-icon" aria-hidden="true">▤</span>
               <h3>Заполнить вручную</h3>
               <p>Добавьте оборудование, требования к SLA и цифры для сравнения. К AI можно обратиться на любом шаге.</p>
-              <a class="equipment-button" href="#proposal" data-open-constructor>Открыть конструктор</a>
+              <div class="workspace-inline-actions">
+                <a class="proposal-primary" href="#proposal" id="home-manual-constructor" data-open-constructor title="Открыть конструктор на текущем шаге">Открыть конструктор</a>
+                <button class="equipment-button" type="button" id="home-manual-new" title="Начать с пустой формы. Перед очисткой можно скачать текущий расчёт." hidden>Новый расчёт</button>
+              </div>
             </article>
           </div>
         </section>
@@ -97,7 +103,10 @@
           </header>
           <form id="proposal-form">
             <div class="proposal-toolbar">
-              <p class="proposal-progress" id="proposal-progress">Шаг 1 из 4 · Инфраструктура</p>
+              <div class="proposal-toolbar-heading">
+                <p class="proposal-progress" id="proposal-progress">Шаг 1 из 4 · Инфраструктура</p>
+                <button class="equipment-button" type="button" id="proposal-reset" title="Начать с пустой формы. Перед очисткой можно скачать текущий расчёт.">Новый расчёт</button>
+              </div>
               <nav class="proposal-nav" aria-label="Этапы подготовки предложения">
                 <ol>
                   <li><button type="button" data-step="0" title="Указать системы, площадки и бизнес-процессы" aria-current="step"><b>1</b><span>Инфраструктура</span><small>Системы и процессы</small></button></li>
@@ -160,6 +169,10 @@
                       <li><strong>Есть разрыв</strong> — известное условие не соответствует требованию. Например, договор допускает восстановление за 8 часов.</li>
                     </ul>
                   </details>
+                  <fieldset class="proposal-subcard" id="proposal-monitoring-coverage" hidden>
+                    <legend>Покрытие обязательного мониторинга</legend>
+                    <p class="proposal-help">Для каждого варианта проверьте перечень систем, режим наблюдения и порядок оповещения.</p>
+                  </fieldset>
                   <div id="proposal-requirements" class="proposal-stack"></div>
                   <label class="proposal-field">Примечание к покрытию <small>Например, для рабочих мест нужны будни, а для отгрузки 24/7. Укажите известные исключения и зависимость от запчастей.</small>
                     <textarea name="scopeNote" maxlength="1200" rows="3"></textarea>
@@ -262,15 +275,11 @@
                     </div>
                     <div class="proposal-draft-action">
                       <button class="equipment-button" type="button" id="proposal-save-draft" title="Скачать поля конструктора в файл JSON и продолжить работу позже" aria-describedby="proposal-save-hint">Скачать черновик</button>
-                      <small id="proposal-save-hint">JSON сохраняет поля, текущий шаг и примечания. Для готового текста используйте PDF или TXT.</small>
+                      <small id="proposal-save-hint">JSON сохраняет поля, текущий шаг и примечания. Готовое предложение сохраните отдельно в Word, PDF или TXT.</small>
                     </div>
                     <div class="proposal-draft-action">
                       <button class="equipment-button" type="button" id="proposal-open-draft" title="Восстановить поля и шаг из ранее скачанного JSON ServicePilot" aria-describedby="proposal-open-hint">Открыть черновик</button>
                       <small id="proposal-open-hint">Продолжите ранее сохранённый расчёт из файла JSON ServicePilot.</small>
-                    </div>
-                    <div class="proposal-draft-action">
-                      <button class="equipment-button" type="button" id="proposal-reset" title="Очистить текущий расчёт и чат после подтверждения" aria-describedby="proposal-reset-hint">Новый диалог и расчёт</button>
-                      <small id="proposal-reset-hint">После подтверждения очистит форму и переписку для новой задачи.</small>
                     </div>
                     <input type="file" id="proposal-draft-file" accept=".json,application/json" hidden />
                   </div>
@@ -292,33 +301,52 @@
 
         <section id="consultation" data-workspace-view class="workspace-section workspace-consultation" aria-labelledby="chat-heading" hidden>
         <header class="workspace-section-head" aria-labelledby="consultation-tools-heading">
-          <h1 id="consultation-tools-heading">Опишите задачу в AI-чате</h1>
-          <p>Укажите оборудование и последствия отказа. По итогам диалога перенесите сведения в конструктор и проверьте поля.</p>
-          <details class="workspace-quick"><summary>Быстрые инструменты</summary>
-          <div class="starting-points">
-            <button id="draft-office-question" title="Подготовить вопрос к AI о поддержке пользователей и рабочих мест" class="start-button" type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
-              <span>Подобрать пакет для офиса</span>
-            </button>
-            <button id="open-equipment-request" title="Открыть форму короткой заявки на поддержку оборудования" class="start-button" type="button" data-open-dialog="equipment-request">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6m-6 9h6"/></svg>
-              <span>Разобрать серверы и СХД</span>
-            </button>
-            <button id="open-tco" title="Открыть отдельный быстрый расчёт затрат для двух сценариев" class="start-button" type="button" data-open-dialog="tco-dialog">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg>
-              <span>Сравнить два варианта поддержки</span>
-            </button>
-          </div>
+          <h1 id="consultation-tools-heading">AI-консультация</h1>
+          <p id="consultation-intro">Опишите оборудование и последствия отказа. Затем можно проверить и перенести сведения в конструктор.</p>
+          <details class="workspace-quick">
+            <summary id="consultation-action-heading">С чего начать</summary>
+            <div class="starting-points" id="consultation-calculation-actions" hidden>
+              <button id="draft-calculation-equipment" title="Подготовить вопрос о рисках для систем и процессов из расчёта" class="start-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6m-6 9h6"/></svg>
+                <span>Разобрать риски оборудования <small>Черновик вопроса AI о системах и резерве</small></span>
+              </button>
+              <button id="draft-calculation-sla" title="Подготовить вопрос об условиях SLA, которые нужно проверить у исполнителя" class="start-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
+                <span>Проверить условия SLA <small>Черновик вопроса AI о разрывах и условиях договора</small></span>
+              </button>
+              <button id="open-calculation-costs" title="Показать сравнение на данных текущего расчёта" class="start-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg>
+                <span>Сравнить затраты <small>Введённые суммы и итог по вариантам</small></span>
+              </button>
+            </div>
+            <div class="starting-points" id="consultation-new-actions">
+              <button id="draft-support-package" title="Подготовить вопрос к AI о подходящем пакете поддержки" class="start-button" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+                <span>Подобрать пакет поддержки <small>Черновик вопроса AI по вашей задаче</small></span>
+              </button>
+              <button id="open-equipment-request" title="Открыть форму короткой заявки на поддержку оборудования" class="start-button" type="button" data-open-dialog="equipment-request">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6m-6 9h6"/></svg>
+                <span>Подготовить заявку на оборудование <small>Отдельная форма для краткой заявки</small></span>
+              </button>
+              <button id="open-tco" title="Открыть отдельный быстрый расчёт затрат для двух сценариев" class="start-button" type="button" data-open-dialog="tco-dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg>
+                <span>Быстро сравнить затраты <small>Отдельный калькулятор двух вариантов</small></span>
+              </button>
+            </div>
+            <div class="consultation-chat-tools" id="consultation-chat-tools" hidden>
+              <button id="new-conversation-button" title="Сбросить вопросы и ответы. Текущий расчёт сохранится в форме." class="equipment-button" type="button">Очистить переписку</button>
+              <small>Удалит вопросы и ответы из чата. Данные конструктора сохранятся.</small>
+            </div>
           </details>
         </header>
 
         <div class="consultation-workspace">
           <section class="chat-card" aria-labelledby="chat-heading">
             <div class="chat-header">
-              <h2 id="chat-heading">Консультация с AI</h2>
+              <h2 id="chat-heading">Чат по новой задаче</h2>
               <div class="chat-navigation">
-                <a class="catalog-link" href="#proposal" title="Вернуться на текущий шаг и продолжить заполнение">Вернуться к конструктору</a>
-                <button id="new-conversation-button" title="Начать новую переписку и сохранить текущий расчёт конструктора" class="new-conversation-button" type="button">Новый диалог</button>
+                <a class="equipment-button" id="consultation-constructor" href="#proposal" title="Открыть конструктор на текущем шаге">Открыть конструктор</a>
+                <button id="consultation-reset" title="Начать с пустой формы. Перед очисткой можно скачать текущий расчёт." class="equipment-button" type="button" hidden>Новый расчёт</button>
               </div>
             </div>
             <section
@@ -362,17 +390,21 @@
               <p id="chat-to-proposal-status" role="status" hidden></p>
             </div>
           </section>
-          <button id="toggle-support-map" title="Показать или скрыть карту поддержки и итоги консультации" class="equipment-button map-toggle" type="button" aria-expanded="false" aria-controls="support-map">
-            Итоги консультации
+          <button id="toggle-support-map" title="Показать или скрыть сводку поддержки" class="equipment-button map-toggle" type="button" aria-expanded="false" aria-controls="support-map">
+            Сводка поддержки
           </button>
           <aside class="support-map" id="support-map" aria-labelledby="support-map-heading">
             <header class="map-header">
               <h2 id="support-map-heading">Карта поддержки</h2>
-              <p>Данные из форм и расчёта</p>
+              <p id="support-map-source">Данные из быстрых форм консультации</p>
             </header>
             <div id="map-content" class="map-content"></div>
-            <details id="map-confirmation" class="map-confirmation">
-              <summary title="Открыть поля требований и выбора тарифа">Уточнить требования</summary>
+            <div class="map-actions map-calculation-actions" id="map-calculation-actions" hidden>
+              <a class="equipment-button" href="#proposal" id="map-calculation-next" title="Перейти к разделу конструктора, который нужно проверить">К текущему расчёту</a>
+            </div>
+            <div id="map-quick-tools">
+              <details id="map-confirmation" class="map-confirmation">
+                <summary title="Открыть поля быстрых форм и выбора учебного тарифа">Данные для быстрой консультации</summary>
               <form id="map-form" class="map-form">
                 <label>Системы и сервисы
                   <input name="systems" maxlength="160" placeholder="Например, рабочие места, VPN" />
@@ -394,10 +426,7 @@
                   Нужен смешанный график или гарантия восстановления
                 </label>
               </form>
-            </details>
-            <div class="map-actions">
-              <button class="equipment-button" type="button" data-open-dialog="tco-dialog" title="Открыть отдельный быстрый расчёт для двух сценариев">Сравнить затраты</button>
-              <button class="equipment-button" type="button" data-open-dialog="equipment-request" title="Заполнить краткую заявку на поддержку оборудования">Подготовить заявку</button>
+              </details>
             </div>
           </aside>
         </div>
@@ -425,7 +454,8 @@
         <h2 id="specification-title">Загрузить спецификацию</h2>
         <button type="button" class="equipment-button" data-workspace-close>Закрыть</button>
       </header>
-      <p class="dialog-note">Загрузите спецификацию. Перед переносом выберите базовые системы и поправьте модели, количество и площадки.</p>
+      <p class="dialog-note" id="specification-destination">Загрузите спецификацию. Перед переносом выберите базовые системы и поправьте модели, количество и площадки.</p>
+      <button class="equipment-button" type="button" id="specification-start-new" title="Сначала предложит скачать текущий расчёт" hidden>Импортировать в новый расчёт</button>
       <form id="specification-form">
         <label class="proposal-field">Файл спецификации
           <input type="file" id="specification-file" required accept=".xls,.xlsx,.doc,.docx,.pdf,.jpg,.jpeg,.png,.webp,.csv,.tsv,.txt,.rtf,.odt" />
@@ -518,6 +548,20 @@
         </div>
         <p id="offer-discussion-status" class="proposal-help" role="status"></p>
       </form>
+    </dialog>
+
+    <dialog id="proposal-reset-dialog" class="equipment-dialog" aria-labelledby="proposal-reset-title" aria-describedby="proposal-reset-note">
+      <header class="equipment-header">
+        <h2 id="proposal-reset-title">Сохранили текущий расчёт?</h2>
+      </header>
+      <p class="dialog-note" id="proposal-reset-note">Новый расчёт очистит форму конструктора и AI-диалог. Скачайте черновик (JSON), если хотите позже открыть этот расчёт и продолжить с текущего шага.</p>
+      <p class="dialog-note">Готовое предложение Word скачивается отдельно на шаге «Предложение».</p>
+      <div class="workspace-inline-actions">
+        <button type="button" class="proposal-primary" id="proposal-reset-save" title="Скачать поля конструктора и остаться на этом экране">Скачать черновик</button>
+        <button type="button" class="equipment-button" data-workspace-close autofocus title="Оставить текущий расчёт и диалог">Остаться в расчёте</button>
+        <button type="button" class="equipment-button" id="proposal-reset-confirm" title="Очистить форму и чат и перейти к шагу «Инфраструктура»">Очистить и начать новый</button>
+      </div>
+      <p class="proposal-help" id="proposal-reset-status" role="status"></p>
     </dialog>
 
     <dialog id="service-proposal-dialog" class="equipment-dialog" aria-labelledby="service-proposal-title">
@@ -655,6 +699,18 @@
         <button class="equipment-button" type="button" data-remove-position title="Убрать этот пункт из краткой заявки">Удалить позицию</button>
       </fieldset>
     </template>
+
+    <dialog id="calculation-cost-dialog" class="equipment-dialog tco-dialog" aria-labelledby="calculation-cost-heading" aria-describedby="calculation-cost-source">
+      <header class="equipment-header">
+        <h2 id="calculation-cost-heading">Сравнение затрат текущего расчёта</h2>
+        <button type="button" class="equipment-button" data-workspace-close>Закрыть</button>
+      </header>
+      <p class="dialog-note" id="calculation-cost-source">Данные взяты из конструктора. Чтобы дополнить или изменить цифры, откройте шаг «Экономика».</p>
+      <div class="calculation-cost-actions">
+        <button type="button" class="proposal-primary" id="edit-calculation-costs">Перейти к экономике</button>
+      </div>
+      <div id="calculation-cost-result" class="proposal-report"></div>
+    </dialog>
 
     <dialog id="tco-dialog" class="equipment-dialog tco-dialog" aria-labelledby="tco-heading">
       <header class="equipment-header">

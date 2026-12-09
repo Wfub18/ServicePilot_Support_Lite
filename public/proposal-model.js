@@ -163,6 +163,10 @@
       else if (target?.value == null || target.value === "") unspecified.push(requirement.name);
       else targets.push({ name: requirement.name, value: requirementText(requirement, target), statuses: target.statuses });
     }
+    if (data.monitoring === "required") {
+      targets.push({ name: "Мониторинг", value: data.monitoringDetails || "обязателен",
+        statuses: data.monitoringStatuses ?? variants.map(() => "pending") });
+    }
     const missingSchedule = !data.targets.window?.excluded && data.targets.window?.value === "Смешанный график" && !data.scopeNote;
     const coverage = variants.map((_, option) => {
       if (data.variants?.[option]?.type === "baseline") return "gap";

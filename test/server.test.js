@@ -521,6 +521,40 @@ test("document workflow reports safe failure stages without logging the document
   });
 });
 
+test("general consultation receives the current calculation alongside the chat history", async (t) => {
+  const context = JSON.stringify({
+    items: [{ model: "ProLiant DL380", quantity: 5, process: "Биллинг" }],
+    targets: { window: { value: "24/7" }, reaction: { value: 30 }, recovery: { value: 8 } },
+    monitoring: "required",
+  });
+  const messages = [
+    { role: "user", content: "Как удешевить поддержку без ухудшения качества? Пока оцениваем четыре сервера." },
+    { role: "assistant", content: "Хорошо." },
+    { role: "user", content: "Помоги" },
+  ];
+  let calls = 0;
+  const handler = createChatHandler({ fetchImplementation: async (_url, { body }) => {
+    const data = JSON.parse(body);
+    calls++;
+    assert.match(data.instructions, /актуальные поля при расхождении со старой перепиской/);
+    assert.match(data.instructions, /Не переспрашивай указанные значения/);
+    assert.match(data.instructions, /варианты оптимизации с сохранением обязательных условий поддержки/);
+    assert.deepEqual(data.input, [
+      ...messages.slice(0, -1),
+      { role: "user", content: `Справочные данные текущего расчёта:\n${context}` },
+      messages.at(-1),
+    ]);
+    return answer();
+  } });
+  await withServer(t, handler, async (request) => {
+    const result = await request({ body: JSON.stringify({ messages, context }) });
+    assert.equal(result.status, 200);
+    assert.equal(JSON.parse(result.text).type, "reply");
+    assert.equal((await request({ body: JSON.stringify({ messages, context: {} }) })).status, 400);
+    assert.equal(calls, 1);
+  });
+});
+
 test("offer discussion receives a separate snapshot and returns text without extraction", async (t) => {
   const snapshot = JSON.stringify({ items: [{ model: "3PAR 8400", quantity: 2 }],
     targets: { reaction: { value: 30 }, recovery: { value: 2 } } });
